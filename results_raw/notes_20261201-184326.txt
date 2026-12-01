@@ -1,0 +1,7 @@
+Condicoes da replica (Galaxy A32, 2026-12-01 18:43-19:30):
+- bateria: 42% no inicio, 35% no fim; sem carregador durante a corrida
+- modo de voo LIGADO; poupanca de energia DESLIGADA
+- sem capa; telemovel pousado na mesa; sala fria
+- self-check (18:43:08) imediatamente antes da corrida (18:43:26), sem a pausa de 10 min planeada
+- build release; valores finais (32 imagens, 1024x64KiB, 16x4MiB, 10 repeticoes, 3 aquecimentos, pausa 2000 ms, seed 2026)
+- temperatura da bateria 23,8-26,2 C; estado termico sempre 0
