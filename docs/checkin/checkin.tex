@@ -1,0 +1,122 @@
+\documentclass[sigconf,nonacm]{acmart}
+\settopmatter{printacmref=false, printfolios=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\usepackage{enumitem}
+\emergencystretch=1.5em
+\setlist{nosep,leftmargin=1.1em}
+
+\begin{document}
+
+\title{Progress Check-in: Parallelism in Android with Kotlin --- CPU, I/O, and Mixed Workloads}
+
+\author{Martim Silva Seriz Monteiro}
+\affiliation{%
+  \department{Parallel and Concurrent Programming}
+  \institution{Master's in Informatics Engineering\\Faculty of Sciences, University of Lisbon}
+  \city{Lisbon}
+  \country{Portugal}}
+\email{fc68068@alunos.ciencias.ulisboa.pt}
+
+\begin{abstract}
+Status at 11 November 2026. The measurement instrument (Android app in Kotlin) is built and validated, and two pilots ran on the emulator.
+They refined the design, showed that debuggable builds distort the comparison, and set the repetition count. Measurements on the Galaxy A26 5G are pending.
+No numbers below are results of the study.
+\end{abstract}
+
+\maketitle
+
+\section{Status}
+\textbf{Done.} App with the three workloads and four approaches; correctness self-check; CSV and metadata export; analysis script; first emulator pilot (debug build); debug vs.\ release comparison on the emulator (Sec.~6).
+\textbf{Pending.} Pilot and final runs on the phone; paper.
+
+\section{What Was Built}
+\textbf{Workloads} (one item = one image or file; batches of $>9$ items).
+\emph{CPU}: $5\times5$ Gaussian filter (integer weights $[1,4,6,4,1]^{\top}$\allowbreak$[1,4,6,4,1]/256$, clamp-to-edge) on decoded images in memory, outputs pre-allocated.
+\emph{I/O}: block copy (64\,KiB buffer) in app-internal storage; many small vs.\ few large files of equal total size; no \texttt{fsync}.
+\emph{Mixed}: read $\to$ decode $\to$ filter $\to$ encode (JPEG q90) $\to$ write.
+
+\textbf{Approaches.} (A) sequential on a background thread; (B) \path{ThreadPoolExecutor} with $n$ pre-started threads, one task per item;
+(C) the same pool wrapped with \path{asCoroutineDispatcher()}, one coroutine per item; (D) $n$ worker coroutines over
+\path{Dispatchers.Default.limitedParallelism(n)} for CPU stages and \path{Dispatchers.IO.limitedParallelism(n)} for I/O stages; $n\in\{1,2,4,8,9\}$.
+
+\textbf{Protocol.} Per run: clear outputs, create and warm the pool, GC hint, then \path{System.nanoTime()} from submission until every item finishes.
+Pool shutdown, validation and CSV writing are outside the interval. One CSV row per batch run (the experimental unit), with battery temperature and thermal status before and after when Android provides them.
+Device metadata (SoC, per-core max frequency if readable, Android, ART, Kotlin/coroutines versions, debuggable flag) goes in a separate file.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_debug_release.png}
+\caption{Emulator, 10 measured runs per cell. (a) Debug/release ratio of the sequential median batch time with 95\% bootstrap CI. (b) CPU speedup of approach B in each build. Method check, not a study result.}
+\Description{Left: bars of the debug-to-release time ratio, about 2.3 for CPU, 1.9 for mixed, 1.3 for small-file I/O and about 1 for large-file I/O. Right: release speedup is above debug speedup at every worker count.}
+\label{fig:build}
+\end{figure*}
+
+\section{Design Refinements Since the Proposal}
+\begin{enumerate}
+\item \textbf{Meaning of $n$ per approach.} In B/C, $n$ is the exact thread count. In D, $n$ caps a \emph{view} that reuses shared threads: views cannot exceed the original dispatcher's parallelism, while \path{Dispatchers.IO} views are elastic~\cite{kotlin-limited}.
+So D at $n=9$ cannot exceed \texttt{Default}'s parallelism on CPU stages. \textbf{H1 is tested only on B and C}; D is reported descriptively.
+\item \textbf{Items in flight are bounded by $n$} in every concurrent approach (B/C: one item per thread until it finishes; D: $n$ workers pull items), so memory use is comparable.
+\item \textbf{Release (non-debuggable) build for final runs.} The Jetpack Microbenchmark library treats \texttt{DEBUGGABLE} and \texttt{EMULATOR} as configuration errors by default~\cite{android-microbench-args,android-microbenchmark}, and debuggable code is barely optimised~\cite{android-myths}. Sec.~6 measures the effect.
+\item \textbf{Order.} Workloads run in blocks (for memory). Within a block, every round runs all cells once in a seeded random order, and warm-up rounds are recorded and excluded, so thermal drift cannot line up with one approach.
+\item \textbf{Validation of every run.} Output CRC vs.\ a sequential reference (images); CRC and size (copies). Failed runs stay in the CSV and are excluded from analysis.
+\item \textbf{Statistics fixed in advance.} Medians and IQR; speedup $=\tilde t_{seq}/\tilde t$ with 95\% bootstrap CI.
+H1 ($t_9$ vs.\ $t_8$) and H2 (C vs.\ B at equal $n$) use the two-sided Mann--Whitney $U$ test, because run times are right-skewed with occasional slow outliers.
+Effect size is Cliff's $\delta$, with a bootstrap CI of the median ratio and Holm correction within each hypothesis family. A non-significant result is not read as equivalence.
+\item \textbf{Heterogeneous cores.} The A26 advertises two frequencies~\cite{samsung-a26}, so ``8 cores'' is not ``8 equal cores'', and the curve may flatten before $n=8$. Per-core maximum frequency is logged where readable.
+\end{enumerate}
+
+\section{Correctness Verification}
+The core compiles and runs on a desktop JVM, and the app compiles against Android API 36.
+A self-check runs every approach with $n\in\{1,2,3,8,9\}$ on small batches of every workload and compares outputs with the sequential reference: 70/70 checks pass.
+With $n=4$, B and C ran 4 items simultaneously, while D ran only 2 on a 2-core test host, as item~1 predicts.
+
+\section{First Emulator Pilot (Debug Build)}
+Android 16 x86\_64 emulator, 6 vCPUs, debuggable build; 16 images of $512^2$; I/O $256\times64$\,KiB and $16\times1$\,MiB; 1 warm-up + 3 measured rounds; 256 runs in 17\,min.
+\begin{itemize}
+\item All 256 runs passed validation; the JPEG outputs were byte-identical to the sequential reference.
+\item \textbf{CPU:} B and C reach $\approx$1.9$\times$ at $n=2$ and $\approx$3.6$\times$ at $n=4$, within 3\% of each other for $n\le4$. Above 6 vCPUs, spread grows sharply.
+\item \textbf{I/O} is unusable on the emulator: batches of 0.06--0.9\,s with a median CV of $\approx$1.0 (virtual disk on the host's file cache).
+\item \textbf{Mixed} drifted across rounds (2.8$\to$1.6$\to$1.0$\to$0.9\,s); with 3 warm-up rounds (Sec.~6) round medians were flat.
+\item Battery temperature (25.0\,°C), thermal status (0) and per-core frequency are placeholders on the emulator.
+\end{itemize}
+
+
+
+\section{Debuggable vs.\ Release Build (Emulator)}
+\textbf{Setup.} Same emulator and day, identical configuration (4 workloads $\times$ 16 cells, 3 warm-up + 10 measured rounds, seed 2026), run back to back: release 17:37--17:45, debug 17:48--18:20.
+All 1\,664 runs passed validation; an earlier, interrupted release run was discarded.
+
+\textbf{Observations} (debug/release ratio of median batch times, 95\% bootstrap CI; Fig.~\ref{fig:build}):
+\begin{itemize}
+\item \textbf{CPU:} sequential 722 vs.\ 309\,ms, i.e.\ \textbf{2.3$\times$ slower in debug} (CI 2.2--2.6); 2.3--3.1$\times$ across all cells.
+\item \textbf{Mixed:} 1.9$\times$ (CI 1.8--1.9). Only the filter is Kotlin code; JPEG decoding and encoding run in native code.
+\item \textbf{I/O:} 1.3$\times$ for small files (CI 1.2--1.5); no detectable difference for large files (0.9$\times$, CI 0.7--1.1), where time is spent in the kernel.
+\item \textbf{The penalty is not uniform.} On CPU, parallel cells slowed more (2.6--3.1$\times$) than the sequential baseline (2.3$\times$), so debug \emph{underestimates speedup}: B reaches 3.4$\times$ at $n=4$ in debug vs.\ 4.1$\times$ in release.
+\item \textbf{No coroutine-specific penalty detected.} C/B median ratios on CPU and mixed stayed within $\pm$4\% in release and spread more in debug (up to $+$19\% at $n=8$); every CI contained 1 in both builds.
+\item Release data are less noisy on CPU (median per-cell CV 9\% vs.\ 14\%). On the emulator, H1 is inconclusive in both builds (release, B: $t_9/t_8=1.03$, CI 0.94--1.12).
+\end{itemize}
+\textbf{Limitation.} Only one order was run (release first), so build is confounded with time. The CPU effect is far larger than the drift between rounds, but a counterbalanced repeat (debug, release, release, debug) would remove the doubt.
+
+\textbf{Consequences.} The release build is required: debug would inflate CPU times by more than 2$\times$ and understate the benefit of parallelism.
+Ten repetitions give CIs of about $\pm$5--10\% on CPU and mixed. I/O-large stays noisy (CV $>1$), so it needs larger batches on the phone.
+
+
+
+\section{Scope, Plan and Risks}
+\textbf{Core matrix:} CPU-512, I/O-small, I/O-large and mixed-512 (64 cells); the 1024-pixel variants are added only if time and memory allow. Target is $\geq$10 repetitions per cell, justified from pilot variability; warm-up continues until round medians are stable (at least 3 rounds).
+
+\textbf{Plan.} \emph{By 18 Nov:} phone pilot (release); fix sizes, repetitions and pauses; confirm the device variant and core clusters.
+\emph{By 25 Nov:} final runs on the phone (release, documented power and thermal state); analysis and plots.
+\emph{By 2 Dec:} paper (related work $\geq$6 sources, threats to validity); git repository tagged \texttt{submitted}.
+
+\textbf{Risks.} Thermal throttling (logged; pauses); storage page cache (copies reread the same files; documented); synthetic images (filter cost is content-independent, JPEG cost is not); emulator and phone results kept separate.
+
+\textbf{Use of AI tools.} Claude (Anthropic) helped write the app, the analysis script and this report; everything was reviewed by the author.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
