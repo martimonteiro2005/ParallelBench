@@ -133,7 +133,7 @@ A corrida teve 832 execuções (192 de aquecimento e 640 medidas), todas válida
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_phone_speedup.png}
-\caption{Galaxy A32, build release, 10 execuções medidas por ponto: aceleração mediana em relação à execução sequencial, com IC de 95\% por bootstrap. A linha pontilhada é a aceleração linear ideal.}
+\caption{Galaxy A32, build release, 10 execuções medidas por ponto: aceleração mediana em relação à execução sequencial (A), com IC de 95\% por bootstrap. A sequencial é a referência (linha em 1$\times$); a tracejada é a aceleração linear; $n$ é o nº de threads (B, C) ou o limite de paralelismo (D).}
 \Description{Quatro gráficos de aceleração em função do número de trabalhadores. Na CPU e na carga mista, B e C quase coincidem e chegam a cerca de 5,9 e 5,2 com 8 trabalhadores; D fica ligeiramente abaixo. No I/O, B e C chegam a 5,5 (ficheiros pequenos) e 4,2 (grandes), e D fica muito abaixo.}
 \label{fig:speedup}
 \end{figure*}
