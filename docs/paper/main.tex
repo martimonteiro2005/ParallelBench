@@ -1,157 +1,182 @@
-\documentclass[sigconf,nonacm]{acmart}
-\settopmatter{printacmref=false, printfolios=true}
-\setcopyright{none}
-\renewcommand\footnotetextcopyrightpermission[1]{}
-
-\usepackage{enumitem}
-\setlist{nosep,leftmargin=1.1em}
+%%
+%% Relatório final do projeto de PPC — VERSÃO EM PORTUGUÊS (rascunho).
+%% Template do professor (acmart, sigplan). Será traduzido para inglês no fim.
+%% Texto a vermelho [TODO] depende das medições no telemóvel.
+%%
+\documentclass[sigplan]{acmart}
+\settopmatter{printacmref=false} % Removes citation information below abstract
+\renewcommand\footnotetextcopyrightpermission[1]{} % removes footnote with conference information in first column
+\usepackage{array}
+\usepackage[english,portuguese]{babel} % remover ao passar para inglês
 \usepackage{xcolor}
 \emergencystretch=1.5em
-% Marca o texto que ainda depende dos resultados do telemóvel. Remover antes de entregar.
+% permitir quebrar nomes de código longos (\path) em qualquer letra
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\A\do\B\do\C\do\D\do\E\do\F\do\G\do\H\do\I\do\J\do\K\do\L\do\M\do\N\do\O\do\P\do\Q\do\R\do\S\do\T\do\U\do\V\do\W\do\X\do\Y\do\Z\do\(\do\)}
+\makeatother
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
 \begin{document}
 
-\title{Parallelism in Android with Kotlin: CPU, I/O, and Mixed Workloads}
+\title{Paralelismo em Android com Kotlin: Cargas de CPU, I/O e Mistas}
 
 \author{Martim Silva Seriz Monteiro}
 \affiliation{%
-  \department{Parallel and Concurrent Programming}
-  \institution{Master's in Informatics Engineering\\Faculty of Sciences, University of Lisbon}
-  \city{Lisbon}
-  \country{Portugal}}
+ \institution{
+  Programação Paralela e Concorrente \\
+  Mestrado em Engenharia Informática \\
+  Faculdade de Ciências, Universidade de Lisboa}
+ \country{Portugal}
+ }
 \email{fc68068@alunos.ciencias.ulisboa.pt}
 
 \begin{abstract}
-Android developers can parallelise work with plain thread pools, with Kotlin coroutines on their own pools, or with the standard coroutine dispatchers. We measure how the execution approach and the level of parallelism affect the completion time of batches of CPU-bound, I/O-bound and mixed work on a phone with heterogeneous cores (Samsung Galaxy A32: 2 fast and 6 slow cores).
-We compare a sequential baseline, a fixed \texttt{ExecutorService}, coroutines on an equivalent private pool, and \texttt{Dispatchers.Default}/\texttt{IO} with \texttt{limitedParallelism}, for 1, 2, 4, 8 and 9 workers, using randomised run order, warm-up, output validation and non-parametric statistics.
-\todo{one or two sentences with the main results}
-Emulator pilots also show that debuggable builds slow CPU-bound Kotlin code by 2.3$\times$ and understate speedup, and that an output-validation checksum can itself become wrong after JIT compilation.
+Medimos como a abordagem de execução e o número de trabalhadores afetam o tempo de conclusão de lotes de trabalho de CPU, de I/O e misto num telemóvel Android com núcleos heterogéneos (Samsung Galaxy A32: 2 núcleos rápidos e 6 lentos).
+Comparamos uma execução sequencial, um \path{ExecutorService} fixo, corrotinas Kotlin sobre um grupo de threads equivalente e os \texttt{Dispatchers} padrão com \path{limitedParallelism}, com 1, 2, 4, 8 e 9 trabalhadores.
+\todo{uma ou duas frases com os resultados principais}
+Os pilotos mostram ainda que medir uma build \emph{debuggable} distorce as comparações e que a própria verificação das saídas pode falhar depois da compilação JIT.
 \end{abstract}
+
+\pagestyle{plain} % removes running headers
 
 \maketitle
 
 %=====================================================================
-\section{Introduction}
-Mobile applications increasingly do heavy work on the device: image processing, file synchronisation, media encoding. Android phones have eight cores, but they are not eight equal cores: big.LITTLE designs combine a few fast cores with several slower, energy-efficient ones, and the operating system decides where each thread runs~\cite{whitehouse2019,fan2016}.
-Kotlin, the recommended language for Android, offers several ways to use these cores. A developer can submit tasks to a classic \texttt{ExecutorService}, run coroutines on a private thread pool, or use the standard dispatchers (\texttt{Dispatchers.Default} for computation, \texttt{Dispatchers.IO} for blocking calls) and cap their parallelism with \texttt{limitedParallelism(n)}~\cite{kotlin-limited}.
-It is not obvious when adding workers helps, when gains saturate, and whether the answer depends on the kind of work.
+\section{Introdução}
 
-This study answers two research questions on a real phone:
+\noindent\textbf{Contexto.} As aplicações móveis fazem cada vez mais trabalho pesado no próprio dispositivo: processamento de imagem, sincronização de ficheiros, codificação de multimédia. Os telemóveis Android têm oito núcleos, mas não são oito núcleos iguais: os processadores big.LITTLE combinam poucos núcleos rápidos com vários núcleos lentos e económicos, e é o sistema operativo que decide onde corre cada thread~\cite{whitehouse2019,fan2016}.
+
+\noindent\textbf{Problema.} O Kotlin, a linguagem recomendada para Android, oferece várias formas de usar estes núcleos: submeter tarefas a um \path{ExecutorService}, correr corrotinas num grupo de threads próprio, ou usar os dispatchers padrão (\path{Dispatchers.Default} para cálculo e \path{Dispatchers.IO} para operações bloqueantes), limitando o paralelismo com \path{limitedParallelism(n)}~\cite{kotlin-limited}. Não é óbvio quando é que acrescentar trabalhadores ajuda, quando é que os ganhos estabilizam, nem se a resposta depende do tipo de trabalho.
+
+\noindent\textbf{Motivação.} Os programadores Android escolhem uma destas abordagens e um nível de paralelismo muitas vezes sem medir. Os estudos existentes medem apps comuns, que raramente ocupam todos os núcleos~\cite{whitehouse2019}, ou comparam técnicas de concorrência em Kotlin apenas em I/O e sem controlar o número de threads~\cite{grabowiec2024}. Falta uma comparação controlada, num telemóvel real, com cargas que saturam todos os núcleos.
+
+\noindent\textbf{Objetivos.} Responder a duas perguntas de investigação:
 \begin{itemize}
-\item \textbf{RQ1.} How does batch completion time vary with 1, 2, 4, 8 and 9 workers for CPU-bound, I/O-bound and mixed workloads?
-\item \textbf{RQ2.} With the same work and the same number of threads, do coroutines reduce completion time compared with direct tasks on a thread pool?
+\item \textbf{RQ1.} Como varia o tempo total do lote com 1, 2, 4, 8 e 9 trabalhadores nas cargas de CPU, de I/O e mistas?
+\item \textbf{RQ2.} Com o mesmo trabalho e o mesmo número de threads, as corrotinas reduzem o tempo em relação a tarefas diretas num grupo de threads?
 \end{itemize}
-We test two hypotheses. \textbf{H1}: for CPU-bound work on private pools, 9 workers do not reduce time relative to 8, because there are only 8 cores. \textbf{H2}: coroutines on a private pool are not faster than direct tasks on an equivalent pool, because they add bookkeeping.
-The configuration using the standard dispatchers is analysed descriptively, since its thread budget is not identical to that of private pools (Sec.~\ref{sec:approaches}).
+Testamos duas hipóteses. \textbf{H1}: no processamento de CPU com grupos próprios, 9 trabalhadores não reduzem o tempo em relação a 8, porque só há 8 núcleos. \textbf{H2}: as corrotinas sobre um grupo próprio não são mais rápidas do que as tarefas diretas num grupo equivalente, por causa da gestão adicional.
+As contribuições são: (1)~uma app de medição validada, com três cargas e quatro abordagens; (2)~uma comparação controlada num telemóvel heterogéneo, com todos os dados em bruto; (3)~duas observações metodológicas dos pilotos, sobre builds \emph{debuggable} e sobre a estabilidade de uma soma de verificação depois da compilação JIT.
 
-\textbf{Contributions.} (1)~An open, validated Android benchmark app with three workloads and four execution approaches; (2)~a controlled comparison on a heterogeneous phone, with all raw data; (3)~two methodological findings from the pilots: the cost of measuring debuggable builds, and a validation checksum that became unstable after JIT compilation.
-
-%=====================================================================
-\section{Background and Related Work}
-\textbf{Kotlin coroutines on Android.} A coroutine is a suspendable computation executed by a \emph{dispatcher} on some thread. \texttt{asCoroutineDispatcher()} turns any \texttt{Executor} into a dispatcher. \texttt{Dispatchers.Default} is sized to the number of cores; \texttt{Dispatchers.IO} is designed for blocking calls and is elastic.
-\texttt{limitedParallelism(n)} returns a \emph{view} that runs at most $n$ tasks of that view at a time on the parent's threads; views of a dispatcher cannot exceed its parallelism, while views of \texttt{Dispatchers.IO} are elastic~\cite{kotlin-limited}. Coroutines do not make blocking I/O non-blocking.
-Lin et al.~\cite{lin2015} studied how Android developers use asynchronous constructs and the bugs this causes. Grabowiec et al.~\cite{grabowiec2024} compared coroutines, threads, a thread pool and virtual threads for I/O in Kotlin and found coroutines and the pool performed best; our study adds CPU and mixed work, controls the thread budget, and measures on a phone.
-
-\textbf{Heterogeneous mobile CPUs.} Whitehouse et al.~\cite{whitehouse2019} measured two 4\,big\,+\,4\,little phones: big cores delivered 1.2--3$\times$ the performance of little ones, frequency followed utilisation-driven governors, and thermal throttling appeared when four cores stayed busy. Their everyday apps rarely kept all big cores busy; our workloads saturate every core. Fan and Lee~\cite{fan2016} evaluated asymmetric multiprocessing for mobile applications.
-
-\textbf{Benchmarking methodology.} Georges et al.~\cite{georges2007} showed that managed-runtime measurements need warm-up, many runs and confidence intervals. Kalibera and Jones~\cite{kalibera2013} addressed how many repetitions are needed in reasonable time, and Hoefler and Belli~\cite{hoefler2015} listed rules for reporting parallel performance. Mytkowicz et al.~\cite{mytkowicz2009} showed that innocuous setup details bias results, and recommended randomising the setup.
-On Android, Afonso and Almeida~\cite{afonso2020} identified the main noise sources and proposed a benchmarking methodology. The Jetpack Microbenchmark library treats debuggable builds and emulators as configuration errors by default~\cite{android-microbench-args,android-microbenchmark}, and debuggable code is barely optimised~\cite{android-myths}.
+\noindent\textbf{Organização.} A Secção~\ref{sec:background} apresenta os conceitos necessários e a Secção~\ref{sec:relatedwork} o trabalho relacionado. A Secção~\ref{sec:method} descreve a metodologia e a Secção~\ref{sec:setup} o ambiente experimental. As Secções~\ref{sec:results} e~\ref{sec:discussion} apresentam e discutem os resultados, a Secção~\ref{sec:threats} as ameaças à validade e a Secção~\ref{sec:conclusions} conclui.
 
 %=====================================================================
-\section{Methodology}
-\subsection{Workloads}
-Each batch contains independent items; the unit of parallelism is one whole image or file.
+\section{Contexto Técnico} \label{sec:background}
+
+\noindent\textbf{Corrotinas e dispatchers.} Uma corrotina é uma computação que pode ser suspensa e retomada; é executada por um \emph{dispatcher} numa thread. \path{asCoroutineDispatcher()} transforma qualquer \texttt{Executor} num dispatcher. O \path{Dispatchers.Default} tem tantas threads quantos os núcleos; o \path{Dispatchers.IO} destina-se a chamadas bloqueantes e é elástico. \path{limitedParallelism(n)} devolve uma \emph{vista} que executa no máximo $n$ tarefas dessa vista em simultâneo, usando as threads do dispatcher original: as vistas de um dispatcher não ultrapassam o paralelismo dele, enquanto as vistas do \path{Dispatchers.IO} são elásticas~\cite{kotlin-limited}. Correr I/O bloqueante dentro de uma corrotina não o torna não bloqueante.
+
+\noindent\textbf{Núcleos heterogéneos.} Num processador big.LITTLE, os núcleos rápidos e lentos têm desempenhos e frequências diferentes, e o escalonador do Linux decide onde corre cada thread com base na sua utilização recente. A frequência também varia com a carga e com a temperatura.
+
+\noindent\textbf{Medição em runtimes geridos.} O código Kotlin corre no ART, uma máquina virtual com compilação JIT: as primeiras execuções são mais lentas e só depois de algum aquecimento o código fica otimizado. Numa build \emph{debuggable}, o ART desativa a maior parte das otimizações para permitir a depuração~\cite{android-myths}.
+
+%=====================================================================
+\section{Trabalho Relacionado} \label{sec:relatedwork}
+
+\noindent\textbf{Concorrência em Android e Kotlin.} Lin et al.~\cite{lin2015} estudaram como os programadores Android usam construções assíncronas e os erros que daí resultam. Grabowiec et al.~\cite{grabowiec2024} compararam corrotinas, threads, um grupo de threads e \emph{virtual threads} em operações de I/O em Kotlin, e concluíram que as corrotinas e o grupo de threads foram os mais rápidos. O nosso estudo acrescenta trabalho de CPU e misto, controla o número de threads e mede num telemóvel.
+
+\noindent\textbf{Processadores móveis heterogéneos.} Whitehouse et al.~\cite{whitehouse2019} mediram dois telemóveis com 4 núcleos rápidos e 4 lentos: os rápidos tiveram 1,2 a 3$\times$ o desempenho dos lentos, a frequência acompanhou a utilização, e houve limitação térmica com quatro núcleos ocupados. As apps que mediram raramente ocupavam todos os núcleos rápidos; as nossas cargas saturam todos os núcleos. Fan e Lee~\cite{fan2016} avaliaram o multiprocessamento assimétrico em aplicações móveis.
+
+\noindent\textbf{Metodologia de medição.} Georges et al.~\cite{georges2007} mostraram que medir em runtimes geridos exige aquecimento, muitas execuções e intervalos de confiança. Kalibera e Jones~\cite{kalibera2013} estudaram quantas repetições são necessárias num tempo razoável, e Hoefler e Belli~\cite{hoefler2015} propuseram regras para reportar desempenho paralelo. Mytkowicz et al.~\cite{mytkowicz2009} mostraram que pormenores aparentemente inócuos do ambiente enviesam os resultados e recomendaram aleatorizar o setup.
+Em Android, Afonso e Almeida~\cite{afonso2020} identificaram as principais fontes de ruído e propuseram uma metodologia de medição. A biblioteca Jetpack Microbenchmark trata builds \emph{debuggable} e emuladores como erros de configuração por omissão~\cite{android-microbench-args,android-microbenchmark}.
+
+%=====================================================================
+\section{Metodologia} \label{sec:method}
+
+\subsection{Cargas}
+Cada lote tem itens independentes; a unidade de paralelização é uma imagem ou um ficheiro inteiro.
 \begin{itemize}
-\item \textbf{CPU}: a 5$\times$5 Gaussian filter with integer weights $[1,4,6,4,1]^{\top}[1,4,6,4,1]/256$ and clamp-to-edge borders, applied to 32 decoded $512\times512$ ARGB images held in memory. Outputs are pre-allocated, so allocation is not measured.
-\item \textbf{I/O}: block copy (64\,KiB buffer) between folders of app-internal storage, keeping the originals. \emph{Small}: 1\,024 files of 64\,KiB; \emph{large}: 16 files of 4\,MiB; both 64\,MiB in total. Completion means the write finished and the stream was closed; no \texttt{fsync}.
-\item \textbf{Mixed}: for 32 images of $512\times512$: read the JPEG file, decode, filter, encode (JPEG, quality 90), write.
+\item \textbf{CPU}: filtro gaussiano 5$\times$5 com margens replicadas e pesos inteiros $w_{ij}=k_i k_j/256$, com $k=[1,4,6,4,1]$,, aplicado a 32 imagens ARGB de $512\times512$ já descodificadas em memória. As saídas são pré-alocadas, para não medir alocação.
+\item \textbf{I/O}: cópia por blocos (buffer de 64\,KiB) entre pastas do armazenamento interno da app, mantendo os originais. \emph{Pequenos}: 1\,024 ficheiros de 64\,KiB; \emph{grandes}: 16 ficheiros de 4\,MiB; 64\,MiB no total em ambos. A cópia termina quando a escrita acaba e o stream é fechado, sem \texttt{fsync}.
+\item \textbf{Mista}: para 32 imagens de $512\times512$, ler o ficheiro JPEG, descodificar, filtrar, codificar (JPEG, qualidade 90) e gravar.
 \end{itemize}
-Images are synthetic and deterministic (seeded gradients, shapes and noise), so every run and device sees the same data.
+As imagens são sintéticas e determinísticas (gradientes, formas e ruído gerados com seed), por isso todas as execuções e dispositivos usam os mesmos dados.
 
-\subsection{Execution approaches}\label{sec:approaches}
+\subsection{Abordagens de execução}\label{sec:approaches}
 \begin{itemize}
-\item \textbf{A -- Sequential}: one item at a time on a background thread (baseline).
-\item \textbf{B -- Executor}: a \texttt{ThreadPoolExecutor} with exactly $n$ pre-started threads; one task per item; the caller waits on every \texttt{Future}.
-\item \textbf{C -- Coroutines on own pool}: the same kind of pool wrapped with \texttt{asCoroutineDispatcher()}; one coroutine per item, joined with \texttt{joinAll}.
-\item \textbf{D -- Standard dispatchers}: $n$ worker coroutines pull items from a shared counter; CPU stages run on \texttt{Dispatchers.Default.limitedParallelism(n)}, I/O stages on \texttt{Dispatchers.IO.limitedParallelism(n)}.
+\item \textbf{A -- Sequencial}: um item de cada vez, numa thread de fundo (referência).
+\item \textbf{B -- Executor}: \path{ThreadPoolExecutor} com exatamente $n$ threads já iniciadas; uma tarefa por item; a thread que submete espera por cada \texttt{Future}.
+\item \textbf{C -- Corrotinas sobre grupo próprio}: o mesmo tipo de grupo, convertido com \path{asCoroutineDispatcher()}; uma corrotina por item, esperadas com \texttt{joinAll}.
+\item \textbf{D -- Dispatchers padrão}: $n$ corrotinas trabalhadoras retiram itens de um contador partilhado; as etapas de CPU correm em \path{Dispatchers.Default.limitedParallelism(n)} e as de I/O em \path{Dispatchers.IO.limitedParallelism(n)}.
 \end{itemize}
-In B and C, $n$ is the exact thread count; in D it caps a view of shared threads, and on CPU stages it cannot exceed \texttt{Default}'s parallelism. In all concurrent approaches at most $n$ items are in flight, so memory use is comparable.
-Concurrent approaches are run with $n\in\{1,2,4,8,9\}$: 1 isolates the overhead of the mechanism, 8 matches the cores, and 9 exceeds them.
+Em B e C, $n$ é o número exato de threads; em D, $n$ limita uma vista de threads partilhadas e, nas etapas de CPU, não pode ultrapassar o paralelismo do \texttt{Default}. Por isso, H1 é testada apenas em B e C, e D é analisada de forma descritiva. Em todas as abordagens concorrentes há no máximo $n$ itens em curso, o que torna o uso de memória comparável. Testamos $n\in\{1,2,4,8,9\}$: 1 isola o custo do mecanismo, 8 corresponde aos núcleos e 9 ultrapassa-os.
 
-\subsection{Measurement protocol}
-For each run: clear the outputs, create and warm up the pool (B, C) or dispatcher views (D), request garbage collection, then measure with \texttt{System.nanoTime()} from submission of the first item until every item has finished. Pool shutdown, output validation and CSV writing are outside the interval.
-Each batch run is one experimental unit; images within a batch are not treated as independent samples.
-Workloads run in blocks (to bound memory). Within a block, every round runs all 16 cells (A, plus B/C/D $\times$ 5 levels) once in a seeded random order~\cite{mytkowicz2009}; 3 warm-up rounds are recorded and excluded, followed by 10 measured rounds, with a 2\,s pause between runs.
-The app records battery temperature and thermal status before and after each run, and device metadata (SoC, per-core maximum frequency, Android, runtime and library versions, debuggable flag). Final runs use a non-debuggable release build.
+\subsection{Protocolo de medição}
+Em cada execução: limpar as saídas, criar e aquecer o grupo de threads (B, C) ou as vistas dos dispatchers (D), pedir uma recolha de lixo e medir com \path{System.nanoTime()} desde a submissão do primeiro item até todos terminarem. O encerramento do grupo, a validação e a escrita do CSV ficam fora do intervalo medido.
+Cada execução do lote é uma unidade experimental; as imagens de um lote não são tratadas como amostras independentes.
+As cargas correm em blocos, para limitar a memória. Dentro de cada bloco, cada ronda executa as 16 combinações (A, mais B, C e D com 5 níveis) uma vez, numa ordem aleatória com seed fixa~\cite{mytkowicz2009}. As 3 primeiras rondas são de aquecimento e ficam registadas mas excluídas; seguem-se 10 rondas medidas, com uma pausa de 2\,s entre execuções.
+A app regista a temperatura da bateria e o estado térmico antes e depois de cada execução, bem como os metadados do dispositivo (SoC, frequência máxima por núcleo, versões do Android, do runtime e das bibliotecas, e se a build é debuggable). As medições finais usam uma build \emph{release}, não debuggable.
 
-\subsection{Validation}
-Every run is validated against a sequential reference: images by a 64-bit FNV-1a hash of the pixels, copies by size and CRC32 of the file, mixed outputs by CRC32 of the encoded file. A self-check runs every approach with $n\in\{1,2,3,8,9\}$ on small batches, compares the filter with an independent implementation, and checks that at most $n$ items run simultaneously.
+\subsection{Validação}
+Cada execução é validada contra uma referência sequencial: as imagens por um hash FNV-1a de 64 bits dos píxeis, as cópias pelo tamanho e CRC32 do ficheiro, e as saídas da carga mista pelo CRC32 do ficheiro codificado. Um \emph{self-check} corre todas as abordagens com $n\in\{1,2,3,8,9\}$ em lotes pequenos, compara o filtro com uma implementação independente e confirma que nunca correm mais de $n$ itens em simultâneo.
 
-\subsection{Statistical analysis}
-Run times are bounded below and right-skewed, with occasional slow outliers, so we report medians and IQR and use non-parametric methods.
-Speedup is $\tilde t_{\mathrm{seq}}/\tilde t$, with a 95\% percentile bootstrap CI (5\,000 resamples). H1 ($t_9$ vs.\ $t_8$) and H2 (C vs.\ B at equal $n$) use the two-sided Mann--Whitney $U$ test, Cliff's $\delta$ as effect size, a bootstrap CI of the median ratio, and Holm correction within each family. A non-significant result is not read as equivalence.
-\todo{Kruskal--Wallis omnibus across $n$ per workload, if added; Shapiro--Wilk normality check}
-
-%=====================================================================
-\section{Experimental Setup}
-\textbf{Device.} Samsung Galaxy A32 (SM-A325F), MediaTek Helio G80 (MT6769), 8 cores reported by the OS: 6 with maximum frequency 1.8\,GHz and 2 with 2.0\,GHz; Android 13 (API 33); app heap limit 512\,MiB. The proposal planned a Galaxy A26 5G; the A32 replaced it without changing the questions or the method.
-\todo{conditions: date and time, airplane mode, power saving off, battery 40\%$\to$X\%, not charging, case on/off, room temperature}
-
-\textbf{Software.} Kotlin 2.0.21, kotlinx.coroutines 1.9.0, Android Gradle Plugin 8.13.0, release build without minification.
-
-\textbf{Pilots.} Two pilots on the Android 16 x86\_64 emulator (6 vCPUs) were used to validate the method and are not results of this study.
+\subsection{Análise estatística}
+Os tempos de execução têm um limite inferior e uma cauda para a direita, com execuções lentas ocasionais. Por isso reportamos medianas e IQR e usamos métodos não paramétricos.
+A aceleração é $\tilde t_{\mathrm{seq}}/\tilde t$, com um IC de 95\% por bootstrap (percentis, 5\,000 reamostragens). H1 ($t_9$ vs.\ $t_8$) e H2 (C vs.\ B com o mesmo $n$) usam o teste de Mann--Whitney $U$ bilateral, o $\delta$ de Cliff como tamanho do efeito, um IC por bootstrap da razão das medianas e a correção de Holm dentro de cada família de hipóteses. Um resultado não significativo não é interpretado como equivalência.
+\todo{Kruskal--Wallis por carga entre níveis de $n$, se acrescentado; teste de normalidade de Shapiro--Wilk}
 
 %=====================================================================
-\section{Results}
-\todo{validity: number of runs, all valid?; thermal status and battery temperature range}
+\section{Ambiente Experimental} \label{sec:setup}
+\noindent\textbf{Dispositivo.} Samsung Galaxy A32 (SM-A325F), MediaTek Helio G80 (MT6769), 8 núcleos reportados pelo sistema: 6 com frequência máxima de 1,8\,GHz e 2 com 2,0\,GHz; Android 13 (API 33); limite de memória da app de 512\,MiB. A proposta previa um Galaxy A26 5G; o A32 substituiu-o sem alterar as perguntas nem o método.
 
-\subsection{RQ1: effect of the number of workers}
-\todo{Figure: speedup vs.\ n per workload (4 panels), approaches B, C, D}
-\todo{CPU: speedup at n=2, 4, 8; where the curve flattens; H1 result with ratio, CI, delta, p}
-\todo{I/O small vs.\ large; mixed}
+\noindent\textbf{Condições.} \todo{data e hora; modo avião; poupança de energia desligada; bateria 40\%$\to$X\%; sem carregar; com/sem capa; temperatura da sala}
 
-\subsection{RQ2: coroutines vs.\ direct tasks}
-\todo{Table: C/B median ratio with CI, Cliff's delta, Holm p per workload and n}
+\noindent\textbf{Software.} Kotlin 2.0.21, kotlinx.coroutines 1.9.0, Android Gradle Plugin 8.13.0, build release sem minificação.
 
-\subsection{Standard dispatchers}
-\todo{D vs.\ B/C, descriptive}
+\noindent\textbf{Pilotos.} Dois pilotos no emulador Android 16 x86\_64 (6 CPUs virtuais) serviram para validar o método e não são resultados do estudo.
 
 %=====================================================================
-\section{Discussion}
-\todo{interpretation: 2 fast + 6 slow cores; tail effect with 32 items; I/O limited by storage; mixed combines native JPEG with Kotlin filter}
+\section{Resultados} \label{sec:results}
+\todo{validade: número de execuções, todas válidas?; intervalo da temperatura da bateria e do estado térmico}
 
-\textbf{Debuggable vs.\ release.} On the emulator, with identical configuration and 10 measured runs per cell, the debuggable build was 2.3$\times$ slower on CPU (sequential 722 vs.\ 309\,ms, CI 2.2--2.6), 1.9$\times$ on the mixed workload and 1.3$\times$ for small-file copies, with no detectable difference for large copies, where time is spent in the kernel (Fig.~\ref{fig:build}).
-The penalty was larger for parallel runs than for the sequential baseline, so debug builds understate speedup (B at $n=4$: 3.4$\times$ vs.\ 4.1$\times$). No coroutine-specific penalty was detected.
+\subsection{RQ1: efeito do número de trabalhadores}
+\todo{Figura: aceleração vs.\ $n$ por carga (4 painéis), abordagens B, C e D}
+
+\todo{CPU: aceleração com $n=2,4,8$; onde a curva estabiliza; resultado de H1 com razão, IC, $\delta$ e $p$}
+
+\todo{I/O pequenos vs.\ grandes; carga mista}
+
+\subsection{RQ2: corrotinas vs.\ tarefas diretas}
+\todo{Tabela: razão das medianas C/B com IC, $\delta$ de Cliff e $p$ de Holm por carga e $n$}
+
+\subsection{Dispatchers padrão}
+\todo{D comparado com B e C, de forma descritiva}
+
+%=====================================================================
+\section{Discussão} \label{sec:discussion}
+\todo{interpretação: 2 núcleos rápidos + 6 lentos; efeito de cauda com 32 itens; I/O limitado pelo armazenamento; carga mista combina JPEG nativo com filtro em Kotlin}
+
+\noindent\textbf{Build debuggable vs.\ release.} No emulador, com a mesma configuração e 10 execuções medidas por combinação, a build \emph{debuggable} foi 2,3$\times$ mais lenta na CPU (sequencial 722 vs.\ 309\,ms, IC 2,2--2,6), 1,9$\times$ na carga mista e 1,3$\times$ na cópia de ficheiros pequenos, sem diferença detetável nos ficheiros grandes, onde o tempo é passado no kernel (Fig.~\ref{fig:build}).
+A penalização foi maior nas execuções paralelas do que na sequencial, pelo que a build \emph{debuggable} subestima a aceleração (B com $n=4$: 3,4$\times$ vs.\ 4,1$\times$). Não foi detetada uma penalização específica das corrotinas.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig_debug_release.png}
-\caption{Emulator pilot, 10 runs per cell. (a) Debug/release ratio of sequential median time, 95\% bootstrap CI. (b) CPU speedup of B in each build.}
-\Description{Bars show debug is about 2.3 times slower on CPU, 1.9 on mixed, 1.3 on small-file I/O and about equal on large-file I/O; release speedup is higher than debug at every worker count.}
+\caption{Piloto no emulador, 10 execuções por combinação. (a) Razão debug/release da mediana do tempo sequencial, IC 95\% por bootstrap. (b) Aceleração de B na CPU em cada build.}
+\Description{As barras mostram que a build debug é cerca de 2,3 vezes mais lenta na CPU, 1,9 na carga mista, 1,3 na cópia de ficheiros pequenos e quase igual na de ficheiros grandes; a aceleração em release é maior do que em debug para todos os números de trabalhadores.}
 \label{fig:build}
 \end{figure}
 
 %=====================================================================
-\section{Threats to Validity}
-\textbf{Internal.} Thread placement on fast or slow cores is decided by the scheduler, not by us. Thermal throttling and frequency scaling vary over time; we randomise run order, pause between runs and log thermal state. Order effects were checked on the emulator: run position within a round was not correlated with normalised time (Spearman $|\rho|<0.06$) \todo{repeat on phone}.
-Storage page cache means copies read source files that may be cached in RAM; this is the same for all approaches but affects absolute I/O times.
+\section{Ameaças à Validade} \label{sec:threats}
+\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por nós. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizamos a ordem, fazemos pausas e registamos o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$) \todo{repetir com os dados do telemóvel}. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
 
-\textbf{Validation tooling.} On the phone, \texttt{java.util.zip.CRC32} applied in 4-byte chunks to the same pixel array returned a different value from the 30th repetition onward, while the outputs were identical pixel by pixel to an independent implementation. The first validation run therefore failed spuriously after JIT compilation. Image validation now uses a hash in plain arithmetic, and the self-check tests the stability of both; the logs are in the repository.
+\noindent\textbf{Ferramentas de validação.} No telemóvel, o \path{java.util.zip.CRC32} aplicado em blocos de 4 bytes ao mesmo array de píxeis devolveu um valor diferente a partir da 30.ª repetição, embora as saídas fossem idênticas, píxel a píxel, às de uma implementação independente. A primeira validação falhou por isso sem razão depois da compilação JIT. A validação das imagens passou a usar um hash em aritmética simples, e o self-check testa a estabilidade de ambos; os registos estão no repositório.
 
-\textbf{Construct.} Images are synthetic: filter cost does not depend on content, but JPEG cost does. \texttt{Dispatchers} views do not have the same thread budget as private pools, so D is compared descriptively.
+\noindent\textbf{De construção.} As imagens são sintéticas: o custo do filtro não depende do conteúdo, mas o do JPEG depende. As vistas dos \texttt{Dispatchers} não têm o mesmo orçamento de threads que os grupos próprios, por isso D é comparada de forma descritiva.
 
-\textbf{External.} One device, one Android version and one data size; results may not generalise to other phones, especially with other core layouts. Emulator results are reported only as pilots.
+\noindent\textbf{Externas.} Um único dispositivo, uma versão do Android e um tamanho de dados; os resultados podem não se generalizar a outros telemóveis, sobretudo com outras configurações de núcleos. Os resultados do emulador são apresentados apenas como pilotos.
 
 %=====================================================================
-\section{Conclusion}
-\todo{answer RQ1 and RQ2 in two or three sentences; H1 and H2 supported or not}
-Future work: other devices and core layouts, larger images, real photographs, energy measurements, and a native implementation (e.g., Rust via JNI) to separate language and runtime effects from the concurrency model.
+\section{Conclusões e Trabalho Futuro} \label{sec:conclusions}
+\todo{responder a RQ1 e RQ2 em duas ou três frases; H1 e H2 suportadas ou não}
 
-\textbf{Reproducibility.} Code, raw CSV data, device metadata, self-check logs and analysis scripts are available in the project repository.
+\noindent\textbf{Trabalho futuro.} Outros dispositivos e configurações de núcleos, imagens maiores, fotografias reais, medição de energia e uma implementação nativa (por exemplo, em Rust via JNI), para separar o efeito da linguagem e do runtime do efeito do modelo de concorrência.
 
-\textbf{Use of AI tools.} Claude (Anthropic) assisted in writing the app, the analysis scripts and drafting this paper; all content was reviewed by the author.
+\noindent\textbf{Reprodutibilidade.} O código, os dados em bruto (CSV), os metadados do dispositivo, os registos do self-check e os scripts de análise estão no repositório do projeto.
 
+\noindent\textbf{Uso de ferramentas de IA.} O Claude (Anthropic) ajudou a escrever a app, os scripts de análise e o rascunho deste relatório; todo o conteúdo foi revisto pelo autor.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}
 
