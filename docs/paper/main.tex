@@ -68,7 +68,7 @@ As contribuições são: (1)~uma app de medição validada, com três cargas e q
 
 \noindent\textbf{Núcleos heterogéneos.} Num processador big.LITTLE, os núcleos rápidos e lentos têm desempenhos e frequências diferentes, e o escalonador do Linux decide onde corre cada thread com base na sua utilização recente. A frequência também varia com a carga e com a temperatura.
 
-\noindent\textbf{Medição em runtimes geridos.} O código Kotlin corre no ART, uma máquina virtual com compilação JIT: as primeiras execuções são mais lentas e só depois de algum aquecimento o código fica otimizado. Numa build \emph{debuggable}, o ART desativa a maior parte das otimizações para permitir a depuração~\cite{android-myths}.
+\noindent\textbf{Medição em runtimes geridos.} O código Kotlin corre no ART, uma máquina virtual com compilação JIT, que só otimiza o código depois de algum aquecimento. Numa build \emph{debuggable}, o ART desativa a maior parte das otimizações para permitir a depuração~\cite{android-myths}.
 
 %=====================================================================
 \section{Trabalho Relacionado} \label{sec:relatedwork}
@@ -112,7 +112,7 @@ Cada execução é validada contra uma referência sequencial: as imagens por um
 
 \subsection{Análise estatística}
 Os tempos de execução têm um limite inferior e uma cauda para a direita, com execuções lentas ocasionais. Por isso reporto medianas e IQR e uso métodos não paramétricos.
-A aceleração é $\tilde t_{\mathrm{seq}}/\tilde t$, com um IC de 95\% por bootstrap (percentis, 5\,000 reamostragens). H1 ($t_9$ vs.\ $t_8$) e H2 (C vs.\ B com o mesmo $n$) usam o teste de Mann--Whitney $U$ bilateral, o $\delta$ de Cliff como tamanho do efeito, um IC por bootstrap da razão das medianas e a correção de Holm dentro de cada família de hipóteses. Um resultado não significativo não é interpretado como equivalência.
+A aceleração de uma configuração é a mediana do tempo da execução sequencial (A) a dividir pela mediana do tempo dessa configuração, $\tilde t_{\mathrm{seq}}/\tilde t$: um valor de 4 significa 4 vezes mais rápida do que a sequencial, e um valor abaixo de 1 significa mais lenta. O IC de 95\% é obtido por bootstrap (5\,000 reamostragens). H1 ($t_9$ vs.\ $t_8$) e H2 (C vs.\ B com o mesmo $n$) usam o teste de Mann--Whitney $U$ bilateral, o $\delta$ de Cliff como tamanho do efeito, um IC por bootstrap da razão das medianas e a correção de Holm dentro de cada família de hipóteses. Um resultado não significativo não é interpretado como equivalência.
 Para verificar se $n$ tem efeito em cada carga e abordagem, uso primeiro o teste de Kruskal--Wallis (com $\varepsilon^2$ como tamanho do efeito) e só depois as comparações par a par. A escolha de testes não paramétricos foi confirmada nos dados: o teste de Shapiro--Wilk rejeitou a normalidade em 23 das 64 combinações ($p<0{,}05$).
 
 %=====================================================================
@@ -132,8 +132,8 @@ A corrida teve 832 execuções (192 de aquecimento e 640 medidas), todas válida
 \subsection{RQ1: efeito do número de trabalhadores}
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{fig_phone_speedup.png}
-\caption{Galaxy A32, build release, 10 execuções medidas por ponto: aceleração mediana em relação à execução sequencial (A), com IC de 95\% por bootstrap. A sequencial é a referência (linha em 1$\times$); a tracejada é a aceleração linear; $n$ é o nº de threads (B, C) ou o limite de paralelismo (D).}
+\includegraphics[width=0.94\textwidth]{fig_phone_speedup.png}
+\caption{Galaxy A32, build release, 10 execuções medidas por ponto: aceleração mediana em relação à execução sequencial (A), com IC de 95\% por bootstrap. Aceleração $=\tilde t_{\mathrm{seq}}/\tilde t$; a linha tracejada é a aceleração linear; $n$ é o nº de threads (B, C) ou o limite de paralelismo (D).}
 \Description{Quatro gráficos de aceleração em função do número de trabalhadores. Na CPU e na carga mista, B e C quase coincidem e chegam a cerca de 5,9 e 5,2 com 8 trabalhadores; D fica ligeiramente abaixo. No I/O, B e C chegam a 5,5 (ficheiros pequenos) e 4,2 (grandes), e D fica muito abaixo.}
 \label{fig:speedup}
 \end{figure*}
@@ -173,10 +173,10 @@ Na CPU, D foi 1--9\% mais lenta do que B (razão das medianas D/B entre 1,01 e 1
 
 \noindent\textbf{Corrotinas.} Com o mesmo número de threads, organizar o trabalho em corrotinas teve um custo nulo ou muito pequeno. Isto é esperado: cada item é uma tarefa grande (milissegundos), pelo que o custo de criar e escalonar uma corrotina é desprezável.
 
-\noindent\textbf{Dispatchers padrão no I/O.} Na minha implementação, cada trabalhador de D corre no \texttt{Default} e muda para o \texttt{IO} em cada item, o que implica duas trocas de thread por ficheiro. Com 1\,024 ficheiros e $n=1$, a diferença para B corresponde a cerca de 1,6\,ms por ficheiro, um valor compatível com o tempo de acordar threads adormecidas num telemóvel. É uma hipótese que não medi diretamente. Uma variante que lançasse os trabalhadores diretamente no \texttt{IO} evitaria estas trocas; o resultado de D no I/O deve por isso ser lido como o custo deste padrão de uso, e não dos \texttt{Dispatchers} em geral.
+\noindent\textbf{Dispatchers padrão no I/O.} Na minha implementação, cada trabalhador de D corre no \texttt{Default} e muda para o \texttt{IO} em cada item, o que implica duas trocas de thread por ficheiro. Com 1\,024 ficheiros e $n=1$, a diferença para B é de cerca de 1,6\,ms por ficheiro, compatível com o tempo de acordar threads adormecidas (hipótese que não medi). O resultado de D no I/O reflete por isso este padrão de uso, e não os \texttt{Dispatchers} em geral.
 
 \noindent\textbf{Build debuggable vs.\ release.} No emulador, com a mesma configuração e 10 execuções medidas por combinação, a build \emph{debuggable} foi 2,3$\times$ mais lenta na CPU (sequencial 722 vs.\ 309\,ms, IC 2,2--2,6), 1,9$\times$ na carga mista e 1,3$\times$ na cópia de ficheiros pequenos, sem diferença detetável nos ficheiros grandes, onde o tempo é passado no kernel (Fig.~\ref{fig:build}).
-A penalização foi maior nas execuções paralelas do que na sequencial, pelo que a build \emph{debuggable} subestima a aceleração (B com $n=4$: 3,4$\times$ vs.\ 4,1$\times$). Não foi detetada uma penalização específica das corrotinas.
+A penalização foi maior nas execuções paralelas, pelo que a build \emph{debuggable} subestima a aceleração (B com $n=4$: 3,4$\times$ vs.\ 4,1$\times$), sem penalização específica das corrotinas.
 
 \begin{figure}[t]
 \centering
