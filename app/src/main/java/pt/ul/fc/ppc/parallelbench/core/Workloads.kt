@@ -47,7 +47,7 @@ class CpuBlurWorkload(
 
     private var inputs: Array<Image> = emptyArray()
     private var outputs: Array<IntArray> = emptyArray()
-    private var refCrc: LongArray = LongArray(0)
+    private var refHash: LongArray = LongArray(0)
 
     override val pipeline = listOf(
         Stage(StageKind.CPU, "blur") { i, _ -> GaussianBlur.apply(inputs[i], outputs[i]); null },
@@ -58,9 +58,9 @@ class CpuBlurWorkload(
         // Saídas pré-alocadas (uma por tarefa) fora da medição: evita medir alocação/GC.
         outputs = Array(count) { IntArray(size * size) }
         // Referência sequencial calculada uma vez.
-        refCrc = LongArray(count) { i ->
+        refHash = LongArray(count) { i ->
             GaussianBlur.apply(inputs[i], outputs[i])
-            DataGen.crc32(outputs[i])
+            DataGen.hashInts(outputs[i])
         }
     }
 
@@ -70,7 +70,20 @@ class CpuBlurWorkload(
 
     override fun validate(): Validation {
         for (i in 0 until count) {
-            if (DataGen.crc32(outputs[i]) != refCrc[i]) return Validation(false, "imagem $i difere da referência")
+            if (DataGen.hashInts(outputs[i]) != refHash[i]) {
+                // Diagnóstico (fora da medição): comparar com uma implementação independente
+                // e com um novo cálculo agora, para saber QUAL resultado está errado.
+                val slow = GaussianBlur.applySlowReference(inputs[i])
+                val now = IntArray(size * size).also { GaussianBlur.apply(inputs[i], it) }
+                val refOk = DataGen.hashInts(slow) == refHash[i]
+                return Validation(
+                    false,
+                    "imagem $i difere da referência [thread=${Thread.currentThread().name}] " +
+                        "saída vs lenta: ${GaussianBlur.describeDiff(size, outputs[i], slow)}; " +
+                        "recalculado agora vs lenta: ${GaussianBlur.describeDiff(size, now, slow)}; " +
+                        "referência inicial ${if (refOk) "= lenta" else "!= lenta"}",
+                )
+            }
         }
         return Validation.OK
     }

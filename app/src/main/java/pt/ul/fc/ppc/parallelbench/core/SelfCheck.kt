@@ -33,6 +33,36 @@ object SelfCheck {
         val a = GaussianBlur.apply(big).argb
         val b = GaussianBlur.apply(big).argb
         check("blur: determinístico", a.contentEquals(b))
+        val slowBig = GaussianBlur.applySlowReference(big)
+        check("blur = implementação independente", a.contentEquals(slowBig), GaussianBlur.describeDiff(big.width, a, slowBig))
+
+        // Estabilidade ao longo do tempo: a MESMA thread aplica o filtro 400 vezes.
+        // Se o resultado mudar a meio, a causa é a compilação JIT/AOT e não a concorrência.
+        val img48 = DataGen.syntheticImage(48, 48, 5)
+        val slow48 = GaussianBlur.applySlowReference(img48)
+        val dst48 = IntArray(48 * 48)
+        var firstBad = -1; var bad = 0; var badDesc = ""
+        for (it in 0 until 400) {
+            GaussianBlur.apply(img48, dst48)
+            if (!dst48.contentEquals(slow48)) {
+                bad++
+                if (firstBad < 0) { firstBad = it; badDesc = GaussianBlur.describeDiff(48, dst48, slow48) }
+            }
+        }
+        // Estabilidade das impressões digitais usadas na validação (mesma thread, 400 vezes).
+        val crc0 = DataGen.crc32(slow48); var crcBad = -1
+        val h0 = DataGen.hashInts(slow48); var hBad = -1
+        for (it in 0 until 400) {
+            if (crcBad < 0 && DataGen.crc32(slow48) != crc0) crcBad = it
+            if (hBad < 0 && DataGen.hashInts(slow48) != h0) hBad = it
+        }
+        val crcInfo = if (crcBad < 0) "estável" else "MUDOU na repetição $crcBad (não usado na validação)"
+        log("INFO  CRC32 (java.util.zip) sobre IntArray: $crcInfo")
+        check("hash de validação (FNV-1a) estável em 400 repetições", hBad < 0, if (hBad < 0) "" else "mudou na repetição $hBad")
+        check(
+            "blur estável em 400 repetições na mesma thread", bad == 0,
+            if (bad == 0) "" else "falhou em $bad/400, a partir da iteração $firstBad: $badDesc",
+        )
 
         // 2) Todas as abordagens produzem o mesmo resultado que a referência
         val dir = File(baseDir, "selfcheck").apply { deleteRecursively(); mkdirs() }

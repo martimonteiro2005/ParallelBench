@@ -1,6 +1,5 @@
 package pt.ul.fc.ppc.parallelbench
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
@@ -66,7 +65,6 @@ class MainActivity : Activity() {
 
     private val buttons = ArrayList<Button>()
 
-    @SuppressLint("SetTextI18n")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = dp(12)
@@ -153,8 +151,15 @@ class MainActivity : Activity() {
         setButtonsEnabled(false)
         Thread({
             try {
-                val ok = SelfCheck.run(filesDir, AndroidImageCodec()) { log(it) }
+                val id = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                val out = File(resultsDir(), "selfcheck_$id.txt")
+                val lines = ArrayList<String>()
+                lines += DeviceInfo.collect(this, linkedMapOf("selfcheck_id" to id)).trimEnd()
+                lines += "----"
+                val ok = SelfCheck.run(filesDir, AndroidImageCodec()) { log(it); lines += it }
+                out.writeText(lines.joinToString("\n") + "\n")
                 log(if (ok) "Self-check concluído sem falhas." else "Self-check com FALHAS — ver acima.")
+                log("Registo guardado em: ${out.absolutePath}")
             } catch (t: Throwable) {
                 log("Erro no self-check: $t")
             } finally {

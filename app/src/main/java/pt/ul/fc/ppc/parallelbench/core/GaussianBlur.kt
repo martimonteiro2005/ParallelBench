@@ -57,5 +57,39 @@ object GaussianBlur {
         return Image(src.width, src.height, out)
     }
 
+    /**
+     * Implementação de referência, propositadamente diferente (canais separados,
+     * aritmética Long, coerceIn). Só usada para diagnóstico no self-check.
+     */
+    fun applySlowReference(src: Image): IntArray {
+        val w = src.width; val h = src.height
+        val out = IntArray(w * h)
+        val shifts = intArrayOf(24, 16, 8, 0)
+        for (y in 0 until h) for (x in 0 until w) {
+            var px = 0
+            for (s in shifts) {
+                var acc = 0L
+                for (dy in -2..2) for (dx in -2..2) {
+                    val yy = (y + dy).coerceIn(0, h - 1)
+                    val xx = (x + dx).coerceIn(0, w - 1)
+                    val ch = ((src.argb[yy * w + xx].toLong() and 0xFFFFFFFFL) shr s) and 0xFFL
+                    acc += ch * K[dy + 2] * K[dx + 2]
+                }
+                px = px or ((((acc + 128) shr 8).toInt() and 0xFF) shl s)
+            }
+            out[y * w + x] = px
+        }
+        return out
+    }
+
+    /** Descreve as diferenças entre duas imagens (para diagnóstico). */
+    fun describeDiff(w: Int, a: IntArray, b: IntArray): String {
+        var n = 0; var first = -1
+        for (i in a.indices) if (a[i] != b[i]) { n++; if (first < 0) first = i }
+        if (n == 0) return "0 px diferentes"
+        return "$n px diferentes; 1.º em (x=${first % w},y=${first / w}): " +
+            "0x%08X vs 0x%08X".format(a[first], b[first])
+    }
+
     private fun clampInt(v: Int, lo: Int, hi: Int): Int = if (v < lo) lo else if (v > hi) hi else v
 }

@@ -88,6 +88,26 @@ object DataGen {
         return crc.value
     }
 
+    /**
+     * Impressão digital de um IntArray (FNV-1a 64 bits), só com aritmética simples.
+     * Substitui crc32(IntArray) na validação: no Galaxy A32 (release) a referência
+     * calculada no início deixou de coincidir com saídas que estavam corretas píxel a píxel,
+     * o que aponta para o CRC32 (suspeita: intrínseco do JIT em blocos de 4 bytes).
+     * O self-check mede a estabilidade dos dois (ver "CRC32 ... estável").
+     */
+    fun hashInts(ints: IntArray): Long {
+        var h = -0x340d631b7bdddcdbL // offset basis 0xcbf29ce484222325
+        for (v in ints) {
+            var x = v
+            for (k in 0 until 4) {
+                h = h xor (x and 0xFF).toLong()
+                h *= 0x100000001b3L
+                x = x ushr 8
+            }
+        }
+        return h
+    }
+
     /** Apaga o conteúdo de um diretório (não recursivo em profundidade > 1 é suficiente aqui). */
     fun clearDir(dir: File) {
         dir.listFiles()?.forEach { if (it.isDirectory) it.deleteRecursively() else it.delete() }
