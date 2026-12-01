@@ -3,3 +3,4 @@ Condicoes da corrida final (Galaxy A32, 2026-12-01 17:17-18:03):
 - sem capa; telemovel pousado na mesa; sala fria
 - modo de voo DESLIGADO (rede ligada)
 - build release; valores finais (32 imagens, 1024x64KiB, 16x4MiB, 10 repeticoes, 3 aquecimentos, pausa 2000 ms)
+- poupanca de energia DESLIGADA
