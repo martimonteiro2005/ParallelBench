@@ -144,7 +144,7 @@ class MainActivity : Activity() {
     private fun fillFinal() {
         etImages.setText("32"); etSmallCount.setText("1024"); etSmallKiB.setText("64")
         etLargeCount.setText("16"); etLargeMiB.setText("4"); etReps.setText("10")
-        etWarmups.setText("2"); etPause.setText("2000")
+        etWarmups.setText("3"); etPause.setText("2000")
         log("Valores FINAIS (provisórios — ajustar após o piloto).")
     }
 
