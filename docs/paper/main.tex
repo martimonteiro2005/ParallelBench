@@ -7,6 +7,7 @@
 \settopmatter{printacmref=false} % Removes citation information below abstract
 \renewcommand\footnotetextcopyrightpermission[1]{} % removes footnote with conference information in first column
 \usepackage{array}
+\usepackage{booktabs}
 \usepackage[english,portuguese]{babel} % remover ao passar para inglês
 \usepackage{xcolor}
 \emergencystretch=1.5em
@@ -33,7 +34,7 @@
 \begin{abstract}
 Medimos como a abordagem de execução e o número de trabalhadores afetam o tempo de conclusão de lotes de trabalho de CPU, de I/O e misto num telemóvel Android com núcleos heterogéneos (Samsung Galaxy A32: 2 núcleos rápidos e 6 lentos).
 Comparamos uma execução sequencial, um \path{ExecutorService} fixo, corrotinas Kotlin sobre um grupo de threads equivalente e os \texttt{Dispatchers} padrão com \path{limitedParallelism}, com 1, 2, 4, 8 e 9 trabalhadores.
-\todo{uma ou duas frases com os resultados principais}
+Na carga de CPU, as tarefas diretas e as corrotinas atingem uma aceleração de 5,9$\times$ com 8 trabalhadores, e 9 trabalhadores não trazem ganho (razão 1,00, IC 0,98--1,01). As corrotinas sobre um grupo próprio nunca foram mais rápidas do que as tarefas diretas, com diferenças de no máximo 2\% na CPU e na carga mista. Os \texttt{Dispatchers} padrão foram até 3$\times$ mais lentos na cópia de ficheiros com poucos trabalhadores.
 Os pilotos mostram ainda que medir uma build \emph{debuggable} distorce as comparações e que a própria verificação das saídas pode falhar depois da compilação JIT.
 \end{abstract}
 
@@ -112,13 +113,13 @@ Cada execução é validada contra uma referência sequencial: as imagens por um
 \subsection{Análise estatística}
 Os tempos de execução têm um limite inferior e uma cauda para a direita, com execuções lentas ocasionais. Por isso reportamos medianas e IQR e usamos métodos não paramétricos.
 A aceleração é $\tilde t_{\mathrm{seq}}/\tilde t$, com um IC de 95\% por bootstrap (percentis, 5\,000 reamostragens). H1 ($t_9$ vs.\ $t_8$) e H2 (C vs.\ B com o mesmo $n$) usam o teste de Mann--Whitney $U$ bilateral, o $\delta$ de Cliff como tamanho do efeito, um IC por bootstrap da razão das medianas e a correção de Holm dentro de cada família de hipóteses. Um resultado não significativo não é interpretado como equivalência.
-\todo{Kruskal--Wallis por carga entre níveis de $n$, se acrescentado; teste de normalidade de Shapiro--Wilk}
+Para verificar se $n$ tem efeito em cada carga e abordagem, usamos primeiro o teste de Kruskal--Wallis (com $\varepsilon^2$ como tamanho do efeito) e só depois as comparações par a par. A escolha de testes não paramétricos foi confirmada nos dados: o teste de Shapiro--Wilk rejeitou a normalidade em 23 das 64 combinações ($p<0{,}05$).
 
 %=====================================================================
 \section{Ambiente Experimental} \label{sec:setup}
 \noindent\textbf{Dispositivo.} Samsung Galaxy A32 (SM-A325F), MediaTek Helio G80 (MT6769), 8 núcleos reportados pelo sistema: 6 com frequência máxima de 1,8\,GHz e 2 com 2,0\,GHz; Android 13 (API 33); limite de memória da app de 512\,MiB. A proposta previa um Galaxy A26 5G; o A32 substituiu-o sem alterar as perguntas nem o método.
 
-\noindent\textbf{Condições.} \todo{data e hora; modo avião; poupança de energia desligada; bateria 40\%$\to$X\%; sem carregar; com/sem capa; temperatura da sala}
+\noindent\textbf{Condições.} Corrida única a 1 de dezembro de 2026, das 17:17 às 18:03, com o telemóvel pousado numa mesa, sem capa, sem carregador, numa sala fria, com o modo de voo ligado e a poupança de energia desligada \todo{confirmar}. A bateria desceu de 40\% para 32\%.
 
 \noindent\textbf{Software.} Kotlin 2.0.21, kotlinx.coroutines 1.9.0, Android Gradle Plugin 8.13.0, build release sem minificação.
 
@@ -126,24 +127,53 @@ A aceleração é $\tilde t_{\mathrm{seq}}/\tilde t$, com um IC de 95\% por boot
 
 %=====================================================================
 \section{Resultados} \label{sec:results}
-\todo{validade: número de execuções, todas válidas?; intervalo da temperatura da bateria e do estado térmico}
+A corrida teve 832 execuções (192 de aquecimento e 640 medidas), todas válidas. A temperatura da bateria variou entre 24,6 e 25,1\,°C e o estado térmico reportado pelo Android foi sempre 0 (sem limitação). A variabilidade foi baixa na CPU e na carga mista (coeficiente de variação mediano de 1,5\% e 2,2\%) e maior no I/O (10--11\%).
 
 \subsection{RQ1: efeito do número de trabalhadores}
-\todo{Figura: aceleração vs.\ $n$ por carga (4 painéis), abordagens B, C e D}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_phone_speedup.png}
+\caption{Galaxy A32, build release, 10 execuções medidas por ponto: aceleração mediana em relação à execução sequencial, com IC de 95\% por bootstrap. A linha pontilhada é a aceleração linear ideal.}
+\Description{Quatro gráficos de aceleração em função do número de trabalhadores. Na CPU e na carga mista, B e C quase coincidem e chegam a cerca de 5,9 e 5,2 com 8 trabalhadores; D fica ligeiramente abaixo. No I/O, B e C chegam a 5,5 (ficheiros pequenos) e 4,2 (grandes), e D fica muito abaixo.}
+\label{fig:speedup}
+\end{figure*}
+Para todas as cargas e abordagens, o número de trabalhadores teve um efeito forte no tempo (Kruskal--Wallis, $p<0{,}001$, $\varepsilon^2$ entre 0,72 e 0,92). A Fig.~\ref{fig:speedup} mostra as curvas de aceleração.
 
-\todo{CPU: aceleração com $n=2,4,8$; onde a curva estabiliza; resultado de H1 com razão, IC, $\delta$ e $p$}
+\textbf{CPU.} A versão sequencial demorou 2\,267\,ms (mediana). Com B, a aceleração foi de 1,98$\times$ com $n=2$, 3,37$\times$ com $n=4$ e 5,85$\times$ com $n=8$, ou seja, uma eficiência de 73\% com 8 trabalhadores. A curva cresce até $n=8$ e não estabiliza antes disso.
+\textbf{H1.} Com 9 trabalhadores o tempo não diminuiu: a razão $t_9/t_8$ foi 1,00 em B (IC 0,98--1,01; $\delta=-0{,}12$; $p=0{,}68$) e 1,00 em C (IC 0,99--1,01; $\delta=-0{,}02$; $p=0{,}97$). Os resultados são consistentes com H1, e o IC exclui diferenças superiores a 2\%.
 
-\todo{I/O pequenos vs.\ grandes; carga mista}
+\textbf{Carga mista.} A versão sequencial demorou 3\,441\,ms; B atingiu 1,73$\times$ com $n=2$, 3,12$\times$ com $n=4$ e 5,15$\times$ com $n=8$, e $n=9$ não trouxe ganho.
+\textbf{I/O.} A cópia de ficheiros também ganhou com o paralelismo, apesar de ser bloqueante: com $n=8$, B foi 5,46$\times$ mais rápido do que a versão sequencial nos ficheiros pequenos (949\,ms sequencial) e 4,18$\times$ nos grandes (152\,ms). Os lotes de ficheiros grandes são curtos e têm os IC mais largos. Com $n=1$, B foi mais rápido do que a versão sequencial nos ficheiros grandes (1,34$\times$, IC 1,03--1,44); não encontrámos explicação para esta diferença.
 
 \subsection{RQ2: corrotinas vs.\ tarefas diretas}
-\todo{Tabela: razão das medianas C/B com IC, $\delta$ de Cliff e $p$ de Holm por carga e $n$}
+A Tabela~\ref{tab:h2} compara C com B para o mesmo $n$. Nenhuma diferença foi significativa depois da correção de Holm (menor $p$ ajustado: 0,12), e em nenhum caso C foi mais rápida com um IC que excluísse 1. Na CPU e na carga mista, as medianas de C e B diferiram no máximo 2\%. No I/O de ficheiros pequenos, C foi até 18\% mais lenta, com IC largos. Os resultados não contrariam H2.
+
+\begin{table}[t]
+\caption{H2: razão das medianas C/B (valores $>1$: corrotinas mais lentas). A negrito, IC de 95\% que exclui 1; nenhuma diferença é significativa após Holm.}
+\label{tab:h2}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Carga & $n=1$ & 2 & 4 & 8 & 9 \\
+\midrule
+CPU & \textbf{1,003} & 1,002 & 0,984 & 0,999 & 1,002 \\
+Mista & 1,007 & 1,006 & 1,000 & 1,014 & 0,987 \\
+I/O pequenos & 1,177 & 1,069 & \textbf{1,112} & 1,033 & 1,027 \\
+I/O grandes & \textbf{1,039} & 1,040 & 0,970 & 1,019 & 1,072 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Dispatchers padrão}
-\todo{D comparado com B e C, de forma descritiva}
+Na CPU, D foi 1--9\% mais lenta do que B (razão das medianas D/B entre 1,01 e 1,09) e, com 9 trabalhadores, não pode usar mais do que os 8 núcleos do \texttt{Default}. Na carga mista, a diferença foi semelhante. No I/O, D foi muito mais lenta: com $n=1$, 2,98$\times$ nos ficheiros pequenos e 1,70$\times$ nos grandes; com $n=8$, ainda 1,67$\times$ e 1,61$\times$.
 
 %=====================================================================
 \section{Discussão} \label{sec:discussion}
-\todo{interpretação: 2 núcleos rápidos + 6 lentos; efeito de cauda com 32 itens; I/O limitado pelo armazenamento; carga mista combina JPEG nativo com filtro em Kotlin}
+\noindent\textbf{Núcleos heterogéneos.} O A32 tem 2 núcleos rápidos e 6 lentos. A curva da CPU é compatível com um modelo simples em que os dois primeiros trabalhadores ocupam os núcleos rápidos e os seguintes os lentos, cada um com cerca de 70\% do desempenho de um rápido: $S(n)\approx \min(n,2)+0{,}7\max(0,n-2)$ dá 3,4 com $n=4$ (medido: 3,37) e 6,2 com $n=8$ (medido: 5,85). A diferença em $n=8$ é compatível com o efeito de cauda: com 32 imagens, o lote só termina quando acaba a última imagem num núcleo lento. Não medimos a colocação das threads, por isso este modelo é uma explicação plausível e não uma conclusão. Ao contrário do que Whitehouse et al.~\cite{whitehouse2019} observaram em apps comuns, não houve limitação térmica: com pausas de 2\,s e uma sala fria, o estado térmico manteve-se em 0.
+
+\noindent\textbf{Corrotinas.} Com o mesmo número de threads, organizar o trabalho em corrotinas teve um custo nulo ou muito pequeno. Isto é esperado: cada item é uma tarefa grande (milissegundos), pelo que o custo de criar e escalonar uma corrotina é desprezável.
+
+\noindent\textbf{Dispatchers padrão no I/O.} Na nossa implementação, cada trabalhador de D corre no \texttt{Default} e muda para o \texttt{IO} em cada item, o que implica duas trocas de thread por ficheiro. Com 1\,024 ficheiros e $n=1$, a diferença para B corresponde a cerca de 1,6\,ms por ficheiro, um valor compatível com o tempo de acordar threads adormecidas num telemóvel. É uma hipótese que não medimos diretamente. Uma variante que lançasse os trabalhadores diretamente no \texttt{IO} evitaria estas trocas; o resultado de D no I/O deve por isso ser lido como o custo deste padrão de uso, e não dos \texttt{Dispatchers} em geral.
 
 \noindent\textbf{Build debuggable vs.\ release.} No emulador, com a mesma configuração e 10 execuções medidas por combinação, a build \emph{debuggable} foi 2,3$\times$ mais lenta na CPU (sequencial 722 vs.\ 309\,ms, IC 2,2--2,6), 1,9$\times$ na carga mista e 1,3$\times$ na cópia de ficheiros pequenos, sem diferença detetável nos ficheiros grandes, onde o tempo é passado no kernel (Fig.~\ref{fig:build}).
 A penalização foi maior nas execuções paralelas do que na sequencial, pelo que a build \emph{debuggable} subestima a aceleração (B com $n=4$: 3,4$\times$ vs.\ 4,1$\times$). Não foi detetada uma penalização específica das corrotinas.
@@ -158,7 +188,7 @@ A penalização foi maior nas execuções paralelas do que na sequencial, pelo q
 
 %=====================================================================
 \section{Ameaças à Validade} \label{sec:threats}
-\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por nós. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizamos a ordem, fazemos pausas e registamos o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$) \todo{repetir com os dados do telemóvel}. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
+\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por nós. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizamos a ordem, fazemos pausas e registamos o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$), e o mesmo aconteceu no telemóvel ($|\rho|\le0{,}05$, $p\ge0{,}52$).. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
 
 \noindent\textbf{Ferramentas de validação.} No telemóvel, o \path{java.util.zip.CRC32} aplicado em blocos de 4 bytes ao mesmo array de píxeis devolveu um valor diferente a partir da 30.ª repetição, embora as saídas fossem idênticas, píxel a píxel, às de uma implementação independente. A primeira validação falhou por isso sem razão depois da compilação JIT. A validação das imagens passou a usar um hash em aritmética simples, e o self-check testa a estabilidade de ambos; os registos estão no repositório.
 
@@ -168,7 +198,9 @@ A penalização foi maior nas execuções paralelas do que na sequencial, pelo q
 
 %=====================================================================
 \section{Conclusões e Trabalho Futuro} \label{sec:conclusions}
-\todo{responder a RQ1 e RQ2 em duas ou três frases; H1 e H2 suportadas ou não}
+\textbf{RQ1.} No Galaxy A32, acrescentar trabalhadores reduziu o tempo em todas as cargas até $n=8$, com acelerações de 5,9$\times$ na CPU, 5,2$\times$ na carga mista e 4,2--5,5$\times$ no I/O. A curva cresce mais devagar a partir de $n=2$, o que é compatível com a existência de só 2 núcleos rápidos, e $n=9$ não trouxe ganho (H1 suportada).
+\textbf{RQ2.} Com o mesmo número de threads, as corrotinas não reduziram o tempo: as diferenças foram de no máximo 2\% na CPU e na carga mista, e nenhuma foi significativa (H2 não contrariada).
+Os \texttt{Dispatchers} padrão aproximaram-se dos grupos próprios na CPU, mas foram muito mais lentos no I/O com o padrão de troca de dispatcher que usámos.
 
 \noindent\textbf{Trabalho futuro.} Outros dispositivos e configurações de núcleos, imagens maiores, fotografias reais, medição de energia e uma implementação nativa (por exemplo, em Rust via JNI), para separar o efeito da linguagem e do runtime do efeito do modelo de concorrência.
 

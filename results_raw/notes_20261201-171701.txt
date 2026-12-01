@@ -1,0 +1,4 @@
+Condicoes da corrida final (Galaxy A32, 2026-12-01 17:17-18:03):
+- bateria: 40% no inicio, 32% no fim; sem carregador durante a corrida
+- sem capa; telemovel pousado na mesa; sala fria
+- build release; valores finais (32 imagens, 1024x64KiB, 16x4MiB, 10 repeticoes, 3 aquecimentos, pausa 2000 ms)

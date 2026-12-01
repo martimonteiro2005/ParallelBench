@@ -31,9 +31,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 try:
-    from scipy.stats import mannwhitneyu
+    from scipy.stats import mannwhitneyu, kruskal, shapiro, spearmanr
 except ImportError:  # scipy opcional
-    mannwhitneyu = None
+    mannwhitneyu = kruskal = shapiro = spearmanr = None
 
 RNG = np.random.default_rng(12345)
 B = 5000  # reamostragens bootstrap
@@ -150,6 +150,39 @@ def h2(df):
     return out
 
 
+def extras(df):
+    """Verificações recomendadas na aula: normalidade, omnibus entre n, efeito da ordem."""
+    out = {}
+    if shapiro is None:
+        return out
+    # 1) Shapiro-Wilk por célula: quantas células rejeitam a normalidade (alfa 0.05)
+    rows = []
+    for (wl, ap, n), g in df.groupby(["workload", "approach", "workers"]):
+        x = g["elapsed_ms"].values
+        if len(x) >= 3:
+            rows.append(dict(workload=wl, approach=ap, workers=n, shapiro_p=float(shapiro(x).pvalue)))
+    sh = pd.DataFrame(rows)
+    out["normality"] = sh
+    # 2) Kruskal-Wallis entre níveis de n, por carga e abordagem concorrente
+    rows = []
+    for (wl, ap), g in df[df.approach != "sequential"].groupby(["workload", "approach"]):
+        groups = [x["elapsed_ms"].values for _, x in g.groupby("workers")]
+        h, pv = kruskal(*groups)
+        N, k = len(g), len(groups)
+        eps2 = (h - k + 1) / (N - k)  # epsilon-quadrado (tamanho do efeito)
+        rows.append(dict(workload=wl, approach=ap, H=h, p=pv, epsilon_sq=eps2))
+    out["kruskal"] = pd.DataFrame(rows)
+    # 3) Efeito da posição na ronda: tempo normalizado pela mediana da célula vs. ordem
+    rows = []
+    d = df.copy()
+    d["rel"] = d["elapsed_ms"] / d.groupby(["workload", "approach", "workers"])["elapsed_ms"].transform("median")
+    for wl, g in d.groupby("workload"):
+        r, pv = spearmanr(g["order_in_round"], g["rel"])
+        rows.append(dict(workload=wl, spearman_rho=r, p=pv))
+    out["order_effect"] = pd.DataFrame(rows)
+    return out
+
+
 def plots(df, sp, outdir):
     for wl, d in sp.groupby("workload"):
         fig, ax = plt.subplots(figsize=(5, 3.6))
@@ -195,6 +228,9 @@ def main():
     sp = speedups(df); sp.to_csv(os.path.join(a.out, "speedup.csv"), index=False)
     t1 = h1(df); t1.to_csv(os.path.join(a.out, "h1_9_vs_8.csv"), index=False)
     t2 = h2(df); t2.to_csv(os.path.join(a.out, "h2_coro_vs_exec.csv"), index=False)
+    ex = extras(df)
+    for name, t in ex.items():
+        t.to_csv(os.path.join(a.out, f"{name}.csv"), index=False)
     plots(df, sp, a.out)
     pd.set_option("display.width", 160)
     print("\n== Resumo (ms) ==\n", s.round(2).to_string(index=False))
@@ -203,6 +239,11 @@ def main():
         print("\n== H1 (9 vs 8, CPU) ==\n", t1.round(4).to_string(index=False))
     if len(t2):
         print("\n== H2 (C vs B) ==\n", t2.round(4).to_string(index=False))
+    if ex:
+        sh = ex["normality"]
+        print(f"\n== Normalidade (Shapiro-Wilk) == {int((sh.shapiro_p < 0.05).sum())}/{len(sh)} células rejeitam a normalidade (p<0.05)")
+        print("\n== Kruskal-Wallis entre n ==\n", ex["kruskal"].round(4).to_string(index=False))
+        print("\n== Efeito da ordem ==\n", ex["order_effect"].round(4).to_string(index=False))
     print(f"\nFicheiros em {a.out}")
 
 
