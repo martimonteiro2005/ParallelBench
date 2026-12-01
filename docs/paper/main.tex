@@ -119,7 +119,7 @@ Para verificar se $n$ tem efeito em cada carga e abordagem, usamos primeiro o te
 \section{Ambiente Experimental} \label{sec:setup}
 \noindent\textbf{Dispositivo.} Samsung Galaxy A32 (SM-A325F), MediaTek Helio G80 (MT6769), 8 núcleos reportados pelo sistema: 6 com frequência máxima de 1,8\,GHz e 2 com 2,0\,GHz; Android 13 (API 33); limite de memória da app de 512\,MiB. A proposta previa um Galaxy A26 5G; o A32 substituiu-o sem alterar as perguntas nem o método.
 
-\noindent\textbf{Condições.} Corrida única a 1 de dezembro de 2026, das 17:17 às 18:03, com o telemóvel pousado numa mesa, sem capa, sem carregador, numa sala fria, com o modo de voo ligado e a poupança de energia desligada \todo{confirmar}. A bateria desceu de 40\% para 32\%.
+\noindent\textbf{Condições.} Corrida única a 1 de dezembro de 2026, das 17:17 às 18:03, com o telemóvel pousado numa mesa, sem capa, sem carregador, numa sala fria, sem modo de voo (rede móvel e Wi-Fi ligadas) e com a poupança de energia desligada \todo{confirmar poupança}. A bateria desceu de 40\% para 32\%.
 
 \noindent\textbf{Software.} Kotlin 2.0.21, kotlinx.coroutines 1.9.0, Android Gradle Plugin 8.13.0, build release sem minificação.
 
@@ -188,7 +188,7 @@ A penalização foi maior nas execuções paralelas do que na sequencial, pelo q
 
 %=====================================================================
 \section{Ameaças à Validade} \label{sec:threats}
-\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por nós. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizamos a ordem, fazemos pausas e registamos o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$), e o mesmo aconteceu no telemóvel ($|\rho|\le0{,}05$, $p\ge0{,}52$).. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
+\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por nós. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizamos a ordem, fazemos pausas e registamos o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$), e o mesmo aconteceu no telemóvel ($|\rho|\le0{,}05$, $p\ge0{,}52$).. O modo de voo não estava ligado, por isso a atividade de rede e de serviços em segundo plano pode ter acrescentado ruído; a ordem aleatória distribui esse ruído por todas as abordagens, e a variabilidade na CPU foi baixa (CV mediano de 1,5\%). A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
 
 \noindent\textbf{Ferramentas de validação.} No telemóvel, o \path{java.util.zip.CRC32} aplicado em blocos de 4 bytes ao mesmo array de píxeis devolveu um valor diferente a partir da 30.ª repetição, embora as saídas fossem idênticas, píxel a píxel, às de uma implementação independente. A primeira validação falhou por isso sem razão depois da compilação JIT. A validação das imagens passou a usar um hash em aritmética simples, e o self-check testa a estabilidade de ambos; os registos estão no repositório.
 
