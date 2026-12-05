@@ -17,6 +17,9 @@
 \makeatother
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 \begin{document}
 
 \title{Paralelismo em Android com Kotlin: Cargas de CPU, I/O e Mistas}
@@ -73,7 +76,7 @@ As contribuições são: (1)~uma app de medição validada, com três cargas e q
 %=====================================================================
 \section{Trabalho Relacionado} \label{sec:relatedwork}
 
-\noindent\textbf{Concorrência em Android e Kotlin.} Lin et al.~\cite{lin2015} estudaram como os programadores Android usam construções assíncronas e os erros que daí resultam. Grabowiec et al.~\cite{grabowiec2024} compararam corrotinas, threads, um grupo de threads e \emph{virtual threads} em operações de I/O em Kotlin, e concluíram que as corrotinas e o grupo de threads foram os mais rápidos. O meu estudo acrescenta trabalho de CPU e misto, controla o número de threads e mede num telemóvel.
+\noindent\textbf{Concorrência em Android e Kotlin.} Lin et al.~\cite{lin2015} estudaram como os programadores Android usam construções assíncronas e os erros que daí resultam. Grabowiec et al.~\cite{grabowiec2024} compararam corrotinas, threads, um grupo de threads e \emph{virtual threads} em operações de I/O em Kotlin, e concluíram que as corrotinas e o grupo de threads foram os mais rápidos. Em Android, as corrotinas foram mais rápidas do que o RxJava em bibliotecas MVI~\cite{chauhan2021} e em apps reais~\cite{rua2024}; estes estudos comparam bibliotecas inteiras e não separam as corrotinas do número de threads. O meu estudo compara corrotinas e tarefas sobre o mesmo grupo de $n$ threads, acrescenta trabalho de CPU e misto e mede num telemóvel.
 
 \noindent\textbf{Processadores móveis heterogéneos.} Whitehouse et al.~\cite{whitehouse2019} mediram dois telemóveis com 4 núcleos rápidos e 4 lentos: os rápidos tiveram 1,2 a 3$\times$ o desempenho dos lentos, a frequência acompanhou a utilização, e houve limitação térmica com quatro núcleos ocupados. As apps que mediram raramente ocupavam todos os núcleos rápidos; as minhas cargas saturam todos os núcleos. Fan e Lee~\cite{fan2016} avaliaram o multiprocessamento assimétrico em aplicações móveis.
 
@@ -86,7 +89,7 @@ Em Android, Afonso e Almeida~\cite{afonso2020} identificaram as principais fonte
 \subsection{Cargas}
 Cada lote tem itens independentes; a unidade de paralelização é uma imagem ou um ficheiro inteiro.
 \begin{itemize}
-\item \textbf{CPU}: filtro gaussiano 5$\times$5 com margens replicadas e pesos inteiros $w_{ij}=k_i k_j/256$, com $k=[1,4,6,4,1]$,, aplicado a 32 imagens ARGB de $512\times512$ já descodificadas em memória. As saídas são pré-alocadas, para não medir alocação.
+\item \textbf{CPU}: filtro gaussiano 5$\times$5 com margens replicadas e pesos inteiros $w_{ij}=k_i k_j/256$, com $k=[1,4,6,4,1]$, aplicado a 32 imagens ARGB de $512\times512$ já descodificadas em memória. As saídas são pré-alocadas, para não medir alocação.
 \item \textbf{I/O}: cópia por blocos (buffer de 64\,KiB) entre pastas do armazenamento interno da app, mantendo os originais. \emph{Pequenos}: 1\,024 ficheiros de 64\,KiB; \emph{grandes}: 16 ficheiros de 4\,MiB; 64\,MiB no total em ambos. A cópia termina quando a escrita acaba e o stream é fechado, sem \texttt{fsync}.
 \item \textbf{Mista}: para 32 imagens de $512\times512$, ler o ficheiro JPEG, descodificar, filtrar, codificar (JPEG, qualidade 90) e gravar.
 \end{itemize}
@@ -129,7 +132,7 @@ Para verificar se $n$ tem efeito em cada carga e abordagem, uso primeiro o teste
 
 %=====================================================================
 \section{Resultados} \label{sec:results}
-A corrida teve 832 execuções (192 de aquecimento e 640 medidas), todas válidas. A temperatura da bateria variou entre 24,6 e 25,1\,°C e o estado térmico reportado pelo Android foi sempre 0 (sem limitação). A variabilidade foi baixa na CPU e na carga mista (coeficiente de variação mediano de 1,5\% e 2,2\%) e maior no I/O (10--11\%).
+A corrida teve 832 execuções (192 de aquecimento e 640 medidas), todas válidas. A temperatura da bateria variou entre 24,6 e 25,1\,°C e o estado térmico reportado pelo Android foi sempre 0 (sem limitação). A variabilidade foi baixa na CPU e na carga mista (coeficiente de variação mediano de 1,5\% e 2,2\%) e maior no I/O (10--11\%; Fig.~\ref{fig:box}).
 
 \subsection{RQ1: efeito do número de trabalhadores}
 \begin{figure*}[t]
@@ -148,7 +151,7 @@ Para todas as cargas e abordagens, o número de trabalhadores teve um efeito for
 \textbf{I/O.} A cópia de ficheiros também ganhou com o paralelismo, apesar de ser bloqueante: com $n=8$, B foi 5,46$\times$ mais rápido do que a versão sequencial nos ficheiros pequenos (949\,ms sequencial) e 4,18$\times$ nos grandes (152\,ms). Os lotes de ficheiros grandes são curtos e têm os IC mais largos. Com $n=1$, B foi mais rápido do que a versão sequencial nos ficheiros grandes (1,34$\times$, IC 1,03--1,44), mas isso não se repetiu na réplica (1,00$\times$), pelo que o atribuo a ruído.
 
 \subsection{RQ2: corrotinas vs.\ tarefas diretas}
-A Tabela~\ref{tab:h2} compara C com B para o mesmo $n$. Nenhuma diferença foi significativa depois da correção de Holm (menor $p$ ajustado: 0,12), e em nenhum caso C foi mais rápida com um IC que excluísse 1. Na CPU e na carga mista, as medianas de C e B diferiram no máximo 2\%. No I/O de ficheiros pequenos, C foi até 18\% mais lenta, com IC largos. O efeito foi pequeno na maioria das combinações (mediana de $|\delta|=0{,}30$); o maior na CPU ($\delta=0{,}72$, $n=1$) corresponde a só 0,3\% de diferença, sem importância prática. Na CPU com $n=4$, C foi ~2\% mais rápida nas duas corridas, sem significância após Holm. Os resultados não contrariam H2.
+A Tabela~\ref{tab:h2} compara C com B para o mesmo $n$. Nenhuma diferença foi significativa depois da correção de Holm (menor $p$ ajustado: 0,12), e em nenhum caso C foi mais rápida com um IC que excluísse 1. Na CPU e na carga mista, as medianas de C e B diferiram no máximo 2\%. No I/O de ficheiros pequenos, C foi até 18\% mais lenta, com IC largos. O efeito foi pequeno na maioria das combinações (mediana de $|\delta|=0{,}30$). Os resultados não contrariam H2.
 
 \begin{table}[t]
 \caption{H2: razão das medianas C/B (valores $>1$: corrotinas mais lentas). A negrito, IC de 95\% que exclui 1; nenhuma diferença é significativa após Holm.}
@@ -166,6 +169,14 @@ I/O grandes & \textbf{1,039} & 1,040 & 0,970 & 1,019 & 1,072 \\
 \end{tabular}
 \end{table}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_phone_box.png}
+\caption{Distribuição das 10 execuções medidas com $n=8$, normalizadas pela mediana de B em cada carga. Os triângulos marcam valores fora da escala.}
+\Description{Boxplots por carga para B, C e D. Na CPU e na carga mista as caixas são estreitas e próximas de 1. No I/O, B e C ficam perto de 1 e D perto de 1,6 a 1,7, com caixas mais largas e alguns valores extremos.}
+\label{fig:box}
+\end{figure}
+
 \subsection{Dispatchers padrão}
 Na CPU, D foi 1--9\% mais lenta do que B (razão das medianas D/B entre 1,01 e 1,09) e, com 9 trabalhadores, não pode usar mais do que os 8 núcleos do \texttt{Default}. Na carga mista, a diferença foi semelhante. No I/O, D foi muito mais lenta: com $n=1$, 2,98$\times$ nos ficheiros pequenos e 1,70$\times$ nos grandes; com $n=8$, ainda 1,67$\times$ e 1,61$\times$.
 
@@ -176,7 +187,23 @@ A réplica teve também 832 execuções válidas. Na CPU e na carga mista, as me
 \section{Discussão} \label{sec:discussion}
 \noindent\textbf{Núcleos heterogéneos.} O A32 tem 2 núcleos rápidos e 6 lentos. A curva da CPU é compatível com um modelo simples em que os dois primeiros trabalhadores ocupam os núcleos rápidos e os seguintes os lentos, cada um com cerca de 70\% do desempenho de um rápido: $S(n)\approx \min(n,2)+0{,}7\max(0,n-2)$ dá 3,4 com $n=4$ (medido: 3,37) e 6,2 com $n=8$ (medido: 5,85). A diferença em $n=8$ é compatível com o efeito de cauda: com 32 imagens, o lote só termina quando acaba a última imagem num núcleo lento. Não medi a colocação das threads, por isso este modelo é uma explicação plausível e não uma conclusão. Ao contrário do que Whitehouse et al.~\cite{whitehouse2019} observaram em apps comuns, não houve limitação térmica: com pausas de 2\,s e uma sala fria, o estado térmico manteve-se em 0.
 
-\noindent\textbf{Corrotinas.} Com o mesmo número de threads, organizar o trabalho em corrotinas teve um custo nulo ou muito pequeno. Isto é esperado: cada item é uma tarefa grande (milissegundos), pelo que o custo de criar e escalonar uma corrotina é desprezável.
+\noindent\textbf{Corrotinas.} Com o mesmo número de threads, organizar o trabalho em corrotinas teve um custo nulo ou muito pequeno. Isto é esperado: cada item é uma tarefa grande (milissegundos), pelo que o custo de criar e escalonar uma corrotina é desprezável. Estudos anteriores mediram corrotinas mais rápidas (Tabela~\ref{tab:prior}), mas compararam-nas com outras bibliotecas ou com threads criadas por tarefa; com as mesmas $n$ threads, essa vantagem não apareceu. Não testei RxJava, por isso esta explicação é uma hipótese.
+
+\begin{table}[t]
+\caption{Estudos sobre o desempenho de corrotinas em Kotlin.}
+\label{tab:prior}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.3\columnwidth}>{\raggedright\arraybackslash}p{0.3\columnwidth}>{\raggedright\arraybackslash}p{0.32\columnwidth}@{}}
+\toprule
+Estudo & Corrotinas vs. & Resultado \\
+\midrule
+\cite{chauhan2021}, Android & RxJava & mais rápidas \\
+\cite{rua2024}, apps reais & RxJava e outras & $\approx$32\% vs.\ RxJava \\
+\cite{grabowiec2024}, JVM, I/O & threads, grupo & corrotinas e grupo melhores \\
+Este, Galaxy A32 & tarefas, mesmas $n$ threads & sem diferença ($\le$2\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \noindent\textbf{Dispatchers padrão no I/O.} Na minha implementação, cada trabalhador de D corre no \texttt{Default} e muda para o \texttt{IO} em cada item, o que implica duas trocas de thread por ficheiro. Com 1\,024 ficheiros e $n=1$, a diferença para B é de cerca de 1,6\,ms por ficheiro, compatível com o tempo de acordar threads adormecidas (hipótese que não medi). O resultado de D no I/O reflete por isso este padrão de uso, e não os \texttt{Dispatchers} em geral.
 
@@ -185,7 +212,7 @@ A penalização foi maior nas execuções paralelas, pelo que a build \emph{debu
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{fig_debug_release.png}
+\includegraphics[width=0.82\columnwidth]{fig_debug_release.png}
 \caption{Piloto no emulador, 10 execuções por combinação. (a) Razão debug/release da mediana do tempo sequencial, IC 95\% por bootstrap. (b) Aceleração de B na CPU em cada build.}
 \Description{As barras mostram que a build debug é cerca de 2,3 vezes mais lenta na CPU, 1,9 na carga mista, 1,3 na cópia de ficheiros pequenos e quase igual na de ficheiros grandes; a aceleração em release é maior do que em debug para todos os números de trabalhadores.}
 \label{fig:build}
@@ -193,13 +220,13 @@ A penalização foi maior nas execuções paralelas, pelo que a build \emph{debu
 
 %=====================================================================
 \section{Ameaças à Validade} \label{sec:threats}
-\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por mim. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizo a ordem, faço pausas e registo o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$), e o mesmo aconteceu no telemóvel ($|\rho|\le0{,}05$, $p\ge0{,}52$). A corrida principal foi feita sem modo de voo; a réplica em modo de voo deu os mesmos resultados na CPU e na carga mista, pelo que a rede não explica esses resultados. O I/O de ficheiros grandes variou muito entre corridas, o que aponta para o estado do armazenamento (cache, gestão interna da memória flash) e não para a rede; com lotes de cerca de 150\,ms, as conclusões sobre essa carga são as menos sólidas. A réplica começou logo após o self-check, sem a pausa planeada, mas o estado térmico ficou em 0. Dez repetições bastaram para IC estreitos na CPU e na mista, não no I/O. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
+\noindent\textbf{Internas.} A colocação das threads em núcleos rápidos ou lentos é decidida pelo escalonador, não por mim. A limitação térmica e a variação de frequência mudam ao longo do tempo; aleatorizo a ordem, faço pausas e registo o estado térmico. No emulador, a posição de cada execução dentro da ronda não esteve correlacionada com o tempo normalizado (Spearman $|\rho|<0{,}06$), e o mesmo aconteceu no telemóvel ($|\rho|\le0{,}05$, $p\ge0{,}52$). A corrida principal foi feita sem modo de voo; a réplica em modo de voo deu os mesmos resultados na CPU e na carga mista, pelo que a rede não explica esses resultados. O I/O de ficheiros grandes variou muito entre corridas, o que aponta para o estado do armazenamento e não para a rede; com lotes de cerca de 150\,ms, as conclusões sobre essa carga são as menos sólidas. A réplica começou logo após o self-check, sem a pausa planeada, mas o estado térmico ficou em 0. Dez repetições bastaram para IC estreitos na CPU e na mista, não no I/O. A cache do sistema de ficheiros pode servir os ficheiros de origem a partir da RAM; isto afeta todas as abordagens da mesma forma, mas influencia os tempos absolutos de I/O.
 
-\noindent\textbf{Ferramentas de validação.} No telemóvel, o \path{java.util.zip.CRC32} aplicado em blocos de 4 bytes ao mesmo array de píxeis devolveu um valor diferente a partir da 30.ª repetição, embora as saídas fossem idênticas, píxel a píxel, às de uma implementação independente. A primeira validação falhou por isso sem razão depois da compilação JIT. A validação das imagens passou a usar um hash em aritmética simples, e o self-check testa a estabilidade de ambos; os registos estão no repositório.
+\noindent\textbf{Ferramentas de validação.} No telemóvel, o \path{java.util.zip.CRC32} sobre o mesmo array de píxeis mudou de valor a partir da 30.ª repetição (após a compilação JIT), com saídas idênticas píxel a píxel. Passei a validar as imagens com um hash FNV-1a, e o self-check testa a estabilidade de ambos.
 
 \noindent\textbf{De construção.} As imagens são sintéticas: o custo do filtro não depende do conteúdo, mas o do JPEG depende. As vistas dos \texttt{Dispatchers} não têm o mesmo orçamento de threads que os grupos próprios, por isso D é comparada de forma descritiva.
 
-\noindent\textbf{Externas.} Um único dispositivo, uma versão do Android e um tamanho de dados; os resultados podem não se generalizar a outros telemóveis, sobretudo com outras configurações de núcleos. Os resultados do emulador são apresentados apenas como pilotos.
+\noindent\textbf{Externas.} Um único dispositivo, uma versão do Android e um tamanho de dados; os resultados podem não se generalizar a outros telemóveis, sobretudo com outras configurações de núcleos.
 
 %=====================================================================
 \section{Conclusões e Trabalho Futuro} \label{sec:conclusions}
@@ -207,9 +234,9 @@ A penalização foi maior nas execuções paralelas, pelo que a build \emph{debu
 \textbf{RQ2.} Com o mesmo número de threads, as corrotinas não reduziram o tempo: as diferenças foram de no máximo 2\% na CPU e na carga mista, e nenhuma foi significativa (H2 não contrariada).
 Os \texttt{Dispatchers} padrão aproximaram-se dos grupos próprios na CPU, mas foram muito mais lentos no I/O com o padrão de troca de dispatcher que usei. Estes resultados repetiram-se numa segunda corrida independente, em modo de voo, exceto os tempos absolutos do I/O de ficheiros grandes.
 
-\noindent\textbf{Trabalho futuro.} Outros dispositivos, fotografias reais, medição de energia e uma implementação nativa (por exemplo, Rust via JNI), para separar o efeito da linguagem e do runtime do modelo de concorrência.
+\noindent\textbf{Trabalho futuro.} Outros dispositivos, fotografias reais, medição de energia e uma comparação com RxJava sobre o mesmo número de threads.
 
-\noindent\textbf{Reprodutibilidade e uso de IA.} Código, dados em bruto, metadados, registos do self-check e scripts de análise estão no repositório do projeto. O Claude (Anthropic) ajudou a escrever a app, os scripts e o rascunho deste relatório; todo o conteúdo foi revisto pelo autor.
+\noindent\textbf{Reprodutibilidade e uso de IA.} Código, dados em bruto, registos e os scripts que regeneram tabelas e figuras estão em \url{https://github.com/martimonteiro2005/ParallelBench}. O Claude (Anthropic) ajudou a escrever a app, os scripts e o rascunho; revi todo o conteúdo.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \bibliographystyle{ACM-Reference-Format}

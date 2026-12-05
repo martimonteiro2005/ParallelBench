@@ -38,13 +38,35 @@ python analysis/analyze.py results_raw/results_*.csv --out analysis/out
 
 | Caminho | Conteúdo |
 |---|---|
+| `results_raw/results_20261201-171701.csv` | **Corrida principal** no Galaxy A32 (release, 3 aquecimentos + 10 repetições, 832 execuções) |
+| `results_raw/results_20261201-184326.csv` | **Réplica** no Galaxy A32, mesma configuração e seed, em modo de voo |
+| `results_raw/meta_*.txt`, `notes_*.txt` | Metadados do dispositivo e notas das condições de cada corrida |
+| `results_raw/selfcheck_*.txt` | Registos do self-check feitos no telemóvel antes das corridas |
 | `results_raw/results_20261109-190402.csv` | Primeiro piloto no emulador (build debug, 3 repetições) |
-| `results_raw/results_20261110-173659_release.csv` | Emulador, build release, 10 repetições, 4 cargas |
-| `results_raw/results_20261110-174823_debug.csv` | Emulador, build debug, mesma configuração (comparação debug vs release) |
+| `results_raw/results_20261110-173659_release.csv` | Piloto no emulador, build release, 10 repetições |
+| `results_raw/results_20261110-174823_debug.csv` | Piloto no emulador, build debug, mesma configuração (debug vs release) |
 | `results_raw/results_20261110-173501_release_partial.csv` | Corrida release interrompida (excluída da análise) |
-| `analysis/out_*` | Tabelas e gráficos gerados pelo `analyze.py` para cada corrida |
+| `analysis/out_phone/`, `analysis/out_phone_replica/` | Tabelas e gráficos do `analyze.py` para as duas corridas no telemóvel |
+| `analysis/out_replica/` | Comparação réplica vs. corrida principal (`compare_runs.py`) |
+| `analysis/out_emulator_*`, `analysis/out_pilot_emulator/` | Resultados dos pilotos no emulador |
 | `analysis/debug_vs_release.csv` | Razão debug/release por carga, abordagem e n |
-| `docs/checkin/` | Progress check-in (LaTeX, template ACM) |
+| `docs/paper/` | Relatório final (LaTeX + PDF) |
+| `docs/checkin/`, `docs/checkin_acm/` | Progress check-in |
+
+## Reproduzir a análise e as figuras do relatório
+
+Requer Python 3 com `numpy`, `pandas`, `scipy` e `matplotlib`. A partir da raiz do repositório:
+
+```
+python analysis/analyze.py results_raw/results_20261201-171701.csv --out analysis/out_phone
+python analysis/analyze.py results_raw/results_20261201-184326.csv --out analysis/out_phone_replica
+python analysis/compare_runs.py results_raw/results_20261201-171701.csv results_raw/results_20261201-184326.csv --out analysis/out_replica
+python analysis/analyze.py results_raw/results_20261110-173659_release.csv --out analysis/out_emulator_release
+python analysis/analyze.py results_raw/results_20261110-174823_debug.csv --out analysis/out_emulator_debug
+python analysis/make_paper_figures.py      # Fig. 1, Fig. 2 e debug_vs_release.csv
+```
+
+Os IC por bootstrap usam seeds fixas; podem variar na última casa decimal entre versões das bibliotecas.
 
 ## O que é medido
 
