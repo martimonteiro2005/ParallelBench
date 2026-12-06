@@ -16,17 +16,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Estratégia de execução de um lote. Só [runBatch] é medido.
- *
- * Distinção importante (pedida na avaliação do plano):
- *  - "workers" em B e C = número EXATO de threads do grupo próprio.
- *  - "workers" em D     = limite de paralelismo de uma VISTA (limitedParallelism),
- *                         que reutiliza threads de Dispatchers.Default/IO; não cria
- *                         um grupo privado nem garante n execuções simultâneas.
- *  - Itens em curso: em B e C nunca passam de n (cada thread executa um item até ao fim);
- *    em D são limitados a n explicitamente por n corrotinas trabalhadoras.
- */
+
 interface ExecutionStrategy : AutoCloseable {
     val approach: Approach
     val workers: Int

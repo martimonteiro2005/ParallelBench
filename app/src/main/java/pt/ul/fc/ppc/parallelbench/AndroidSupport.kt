@@ -44,7 +44,7 @@ class AndroidImageCodec(
     }
 }
 
-/** Leituras reais do ambiente (só regista o que o sistema efetivamente fornece). */
+/** Leituras reais do ambiente  */
 class AndroidEnvProbe(private val context: Context) : EnvProbe {
     override fun batteryTempC(): Double? {
         val i: Intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null

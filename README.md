@@ -42,6 +42,9 @@ python analysis/analyze.py results_raw/results_*.csv --out analysis/out
 | `results_raw/results_20261201-184326.csv` | **Réplica** no Galaxy A32, mesma configuração e seed, em modo de voo |
 | `results_raw/meta_*.txt`, `notes_*.txt` | Metadados do dispositivo e notas das condições de cada corrida |
 | `results_raw/selfcheck_*.txt` | Registos do self-check feitos no telemóvel antes das corridas |
+| `results_raw/results_20261206-111400.csv` | **Segunda réplica**, noutro dia (6 dez., 17–22 °C), mesmo protocolo (`analysis/out_phone_run3/`); as três sessões juntas estão em `analysis/out_phone_pooled3/` |
+| `results_raw/results_20261205-211739.csv` | Corrida extra **fora do protocolo** (telemóvel no bolso, 24→35 °C); excluída, referida nas ameaças (`analysis/out_phone_pocket/`) |
+| `results_raw/results_20261205-203635_pilotsize.csv` | Corrida exploratória com valores de piloto e 30 repetições (não usada no relatório) |
 | `results_raw/results_20261109-190402.csv` | Primeiro piloto no emulador (build debug, 3 repetições) |
 | `results_raw/results_20261110-173659_release.csv` | Piloto no emulador, build release, 10 repetições |
 | `results_raw/results_20261110-174823_debug.csv` | Piloto no emulador, build debug, mesma configuração (debug vs release) |
@@ -63,6 +66,9 @@ python analysis/analyze.py results_raw/results_20261201-184326.csv --out analysi
 python analysis/compare_runs.py results_raw/results_20261201-171701.csv results_raw/results_20261201-184326.csv --out analysis/out_replica
 python analysis/analyze.py results_raw/results_20261110-173659_release.csv --out analysis/out_emulator_release
 python analysis/analyze.py results_raw/results_20261110-174823_debug.csv --out analysis/out_emulator_debug
+python analysis/analyze.py results_raw/results_20261206-111400.csv --out analysis/out_phone_run3
+python analysis/analyze.py results_raw/results_20261201-171701.csv results_raw/results_20261201-184326.csv results_raw/results_20261206-111400.csv --out analysis/out_phone_pooled3
+python analysis/analyze.py results_raw/results_20261205-211739.csv --out analysis/out_phone_pocket
 python analysis/make_paper_figures.py      # Fig. 1, Fig. 2 e debug_vs_release.csv
 ```
 
