@@ -71,18 +71,9 @@ class CpuBlurWorkload(
     override fun validate(): Validation {
         for (i in 0 until count) {
             if (DataGen.hashInts(outputs[i]) != refHash[i]) {
-                // Diagnóstico (fora da medição): comparar com uma implementação independente
-                // e com um novo cálculo agora, para saber QUAL resultado está errado.
+                // Diagnóstico (fora da medição): comparar com uma implementação independente.
                 val slow = GaussianBlur.applySlowReference(inputs[i])
-                val now = IntArray(size * size).also { GaussianBlur.apply(inputs[i], it) }
-                val refOk = DataGen.hashInts(slow) == refHash[i]
-                return Validation(
-                    false,
-                    "imagem $i difere da referência [thread=${Thread.currentThread().name}] " +
-                        "saída vs lenta: ${GaussianBlur.describeDiff(size, outputs[i], slow)}; " +
-                        "recalculado agora vs lenta: ${GaussianBlur.describeDiff(size, now, slow)}; " +
-                        "referência inicial ${if (refOk) "= lenta" else "!= lenta"}",
-                )
+                return Validation(false, "imagem $i difere da referência: ${GaussianBlur.describeDiff(size, outputs[i], slow)}")
             }
         }
         return Validation.OK

@@ -22,11 +22,7 @@ enum class Approach(val label: String) {
     COROUTINES_OWN_POOL("coroutines_pool"),
 
     /** D: corrotinas sobre Dispatchers.Default / Dispatchers.IO com limitedParallelism(n). */
-    COROUTINES_DISPATCHERS("coroutines_dispatchers");
-
-    companion object {
-        fun fromLabel(s: String): Approach = entries.first { it.label == s }
-    }
+    COROUTINES_DISPATCHERS("coroutines_dispatchers")
 }
 
 /** Natureza de uma etapa: decide o dispatcher usado na abordagem D. */

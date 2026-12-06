@@ -42,11 +42,9 @@ class MainActivity : Activity() {
 
     // Cargas
     private lateinit var cbCpu512: CheckBox
-    private lateinit var cbCpu1024: CheckBox
     private lateinit var cbIoSmall: CheckBox
     private lateinit var cbIoLarge: CheckBox
     private lateinit var cbMixed512: CheckBox
-    private lateinit var cbMixed1024: CheckBox
 
     // Abordagens
     private val approachBoxes = LinkedHashMap<Approach, CheckBox>()
@@ -70,11 +68,7 @@ class MainActivity : Activity() {
         val pad = dp(12)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
 
-        root.addView(TextView(this).apply {
-            text = "ParallelBench — PPC"
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-        })
+        root.addView(TextView(this).apply { text = "ParallelBench — PPC"; textSize = 22f; setTypeface(typeface, Typeface.BOLD) })
         root.addView(TextView(this).apply {
             val dbg = DeviceInfo.isDebuggable(this@MainActivity)
             text = "Núcleos: ${Runtime.getRuntime().availableProcessors()}  ·  heap máx: " +
@@ -86,11 +80,9 @@ class MainActivity : Activity() {
 
         root.addView(header("Cargas"))
         cbCpu512 = check(root, "CPU: filtro 5x5, 512x512", true)
-        cbCpu1024 = check(root, "CPU: filtro 5x5, 1024x1024", false)
         cbIoSmall = check(root, "I/O: cópia, muitos ficheiros pequenos", true)
         cbIoLarge = check(root, "I/O: cópia, poucos ficheiros grandes", true)
         cbMixed512 = check(root, "Mista: ler→descodificar→filtrar→codificar→gravar, 512", true)
-        cbMixed1024 = check(root, "Mista: idem, 1024", false)
 
         root.addView(header("Abordagens"))
         approachBoxes[Approach.SEQUENTIAL] = check(root, "A: sequencial (referência)", true)
@@ -110,15 +102,12 @@ class MainActivity : Activity() {
         etPause = field(root, "Pausa entre execuções (ms)", "500")
         etSeed = field(root, "Seed da ordem aleatória", "2026")
 
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(button("Valores piloto") { fillPilot() })
-        row1.addView(button("Valores finais") { fillFinal() })
-        root.addView(row1)
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(button("Self-check") { startSelfCheck() })
-        row2.addView(button("Correr") { startBenchmark() })
-        row2.addView(Button(this).apply { text = "Parar"; setOnClickListener { stopRequested.set(true); log("Paragem pedida (termina a execução atual)...") } })
-        root.addView(row2)
+        root.addView(row(button("Valores piloto") { pilotValues() }, button("Valores finais") { finalValues() }))
+        // "Parar" não entra em [buttons]: tem de continuar ativo durante a corrida.
+        val stop = Button(this).apply {
+            text = "Parar"; setOnClickListener { stopRequested.set(true); log("Paragem pedida (termina a execução atual)...") }
+        }
+        root.addView(row(button("Self-check") { startSelfCheck() }, button("Correr") { startBenchmark() }, stop))
 
         logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 11f; setTextIsSelectable(true) }
         root.addView(header("Registo"))
@@ -127,31 +116,27 @@ class MainActivity : Activity() {
         scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
         log("Resultados em: ${resultsDir().absolutePath}")
-        fillPilot()
+        pilotValues()
     }
 
     // ---------------------------------------------------------------- ações
 
-    private fun fillPilot() {
-        etImages.setText("16"); etSmallCount.setText("256"); etSmallKiB.setText("64")
-        etLargeCount.setText("16"); etLargeMiB.setText("1"); etReps.setText("3")
-        etWarmups.setText("1"); etPause.setText("300")
-        log("Valores de PILOTO: lotes pequenos, 3 repetições.")
-    }
+    private fun pilotValues() = preset("PILOTO: lotes pequenos, 3 repetições", 16, 256, 1, 3, 1, 300)
 
-    private fun fillFinal() {
-        etImages.setText("32"); etSmallCount.setText("1024"); etSmallKiB.setText("64")
-        etLargeCount.setText("16"); etLargeMiB.setText("4"); etReps.setText("10")
-        etWarmups.setText("3"); etPause.setText("2000")
-        log("Valores FINAIS (provisórios — ajustar após o piloto).")
+    private fun finalValues() = preset("FINAIS (protocolo do relatório)", 32, 1024, 4, 10, 3, 2000)
+
+    /** Preenche os campos dos parâmetros (ficheiros pequenos de 64 KiB e 16 ficheiros grandes em ambos). */
+    private fun preset(name: String, images: Int, small: Int, largeMiB: Int, reps: Int, warmups: Int, pause: Int) {
+        listOf(etImages to images, etSmallCount to small, etSmallKiB to 64, etLargeCount to 16, etLargeMiB to largeMiB,
+            etReps to reps, etWarmups to warmups, etPause to pause).forEach { (et, v) -> et.setText(v.toString()) }
+        log("Valores $name.")
     }
 
     private fun startSelfCheck() {
         if (!running.compareAndSet(false, true)) return
-        setButtonsEnabled(false)
-        Thread({
+        inBackground {
             try {
-                val id = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                val id = newId()
                 val out = File(resultsDir(), "selfcheck_$id.txt")
                 val lines = ArrayList<String>()
                 lines += DeviceInfo.collect(this, linkedMapOf("selfcheck_id" to id)).trimEnd()
@@ -162,10 +147,8 @@ class MainActivity : Activity() {
                 log("Registo guardado em: ${out.absolutePath}")
             } catch (t: Throwable) {
                 log("Erro no self-check: $t")
-            } finally {
-                running.set(false); runOnUiThread { setButtonsEnabled(true) }
             }
-        }, "bench-driver").start()
+        }
     }
 
     private fun startBenchmark() {
@@ -177,14 +160,8 @@ class MainActivity : Activity() {
             require(levels.isNotEmpty() && levels.all { it >= 1 }) { "lista de trabalhadores inválida" }
             val approaches = approachBoxes.filter { it.value.isChecked }.keys.toList()
             require(approaches.isNotEmpty()) { "escolhe pelo menos uma abordagem" }
-            cfg = BenchConfig(
-                approaches = approaches,
-                workerLevels = levels,
-                repetitions = etReps.int(),
-                warmupRuns = etWarmups.int(),
-                pauseMs = etPause.int().toLong(),
-                seed = etSeed.int().toLong(),
-            )
+            cfg = BenchConfig(approaches, levels, repetitions = etReps.int(), warmupRuns = etWarmups.int(),
+                pauseMs = etPause.int().toLong(), seed = etSeed.int().toLong())
             workloads = buildWorkloads()
             require(workloads.isNotEmpty()) { "escolhe pelo menos uma carga" }
         } catch (e: Exception) {
@@ -194,31 +171,33 @@ class MainActivity : Activity() {
         }
 
         stopRequested.set(false)
-        setButtonsEnabled(false)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val id = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val id = newId()
         val csv = File(resultsDir(), "results_$id.csv")
         val meta = File(resultsDir(), "meta_$id.txt")
         val cells = BenchmarkRunner(cfg).cellsFor().size
         log("Experiência $id: ${workloads.size} cargas × $cells células × (${cfg.warmupRuns}+${cfg.repetitions}) execuções")
 
-        Thread({
+        inBackground {
             try {
-                meta.writeText(
-                    DeviceInfo.collect(
-                        this, linkedMapOf(
-                            "experiment_id" to id,
-                            "config" to cfg.toString(),
-                            "codec" to AndroidImageCodec().name,
-                            "io_buffer_bytes" to "65536",
-                        ),
-                    ),
-                )
+                val extra = linkedMapOf("experiment_id" to id, "config" to cfg.toString(),
+                    "codec" to AndroidImageCodec().name, "io_buffer_bytes" to "65536")
+                meta.writeText(DeviceInfo.collect(this, extra))
                 val runner = BenchmarkRunner(cfg, AndroidEnvProbe(this), { log(it) }, { stopRequested.get() })
                 val n = runner.run(id, workloads, csv)
                 log("Concluído: $n execuções medidas.\nCSV: ${csv.absolutePath}\nMetadados: ${meta.absolutePath}")
             } catch (t: Throwable) {
                 log("Erro: $t")
+            }
+        }
+    }
+
+    /** Corre [work] na thread "bench-driver" (nunca na thread da interface) e volta a ativar os botões no fim. */
+    private fun inBackground(work: () -> Unit) {
+        setButtonsEnabled(false)
+        Thread({
+            try {
+                work()
             } finally {
                 running.set(false)
                 runOnUiThread {
@@ -229,24 +208,21 @@ class MainActivity : Activity() {
         }, "bench-driver").start()
     }
 
+    private fun newId(): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+
     private fun buildWorkloads(): List<() -> Workload> {
         val images = etImages.int()
         val base = File(filesDir, "bench").apply { mkdirs() } // armazenamento interno da app
         val list = ArrayList<() -> Workload>()
         if (cbCpu512.isChecked) list += { CpuBlurWorkload(images, 512) }
-        if (cbCpu1024.isChecked) list += { CpuBlurWorkload(images, 1024) }
-        if (cbIoSmall.isChecked) {
-            val c = etSmallCount.int(); val s = etSmallKiB.int() * 1024L
-            list += { IoCopyWorkload(base, "small", c, s) }
-        }
-        if (cbIoLarge.isChecked) {
-            val c = etLargeCount.int(); val s = etLargeMiB.int() * 1024L * 1024L
-            list += { IoCopyWorkload(base, "large", c, s) }
-        }
+        if (cbIoSmall.isChecked) list += ioCopy(base, "small", etSmallCount.int(), etSmallKiB.int() * 1024L)
+        if (cbIoLarge.isChecked) list += ioCopy(base, "large", etLargeCount.int(), etLargeMiB.int() * 1024L * 1024L)
         if (cbMixed512.isChecked) list += { MixedPhotoWorkload(base, AndroidImageCodec(), images, 512) }
-        if (cbMixed1024.isChecked) list += { MixedPhotoWorkload(base, AndroidImageCodec(), images, 1024) }
         return list
     }
+
+    private fun ioCopy(base: File, label: String, count: Int, size: Long): () -> Workload =
+        { IoCopyWorkload(base, label, count, size) }
 
     private fun resultsDir(): File =
         (getExternalFilesDir("results") ?: File(filesDir, "results")).apply { mkdirs() }
@@ -272,12 +248,14 @@ class MainActivity : Activity() {
     private fun check(parent: LinearLayout, label: String, checked: Boolean): CheckBox =
         CheckBox(this).apply { text = label; isChecked = checked }.also { parent.addView(it) }
 
+    private fun row(vararg views: View) =
+        LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; views.forEach { addView(it) } }
+
     private fun field(parent: LinearLayout, label: String, value: String, text: Boolean = false): EditText {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(TextView(this).apply { this.text = label }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f))
         val et = EditText(this).apply {
-            setText(value)
-            inputType = if (text) InputType.TYPE_CLASS_TEXT else InputType.TYPE_CLASS_NUMBER
+            setText(value); inputType = if (text) InputType.TYPE_CLASS_TEXT else InputType.TYPE_CLASS_NUMBER
         }
         row.addView(et, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         parent.addView(row)

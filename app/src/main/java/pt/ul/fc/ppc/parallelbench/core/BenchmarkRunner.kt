@@ -132,7 +132,6 @@ class BenchmarkRunner(
         wl.prepareRun()
         val strategy = ExecutionStrategy.create(cell.approach, cell.workers)
         var elapsed = -1L
-        var error: String? = null
         val tBefore = probe.batteryTempC()
         val thBefore = probe.thermalStatus()
         try {
@@ -155,7 +154,7 @@ class BenchmarkRunner(
                 tBefore, probe.batteryTempC(), thBefore, probe.thermalStatus(), heapBefore,
             )
         } catch (t: Throwable) {
-            error = "${t.javaClass.simpleName}: ${t.message}"
+            val error = "${t.javaClass.simpleName}: ${t.message}"
             try { strategy.close() } catch (_: Throwable) {}
             try { wl.cleanupRun() } catch (_: Throwable) {}
             return RowResult(elapsed, 0.0, 0.0, false, "erro", error, tBefore, probe.batteryTempC(), thBefore, probe.thermalStatus(), 0.0)

@@ -75,8 +75,6 @@ object DataGen {
         return crc.value
     }
 
-    fun crc32(bytes: ByteArray): Long = CRC32().apply { update(bytes) }.value
-
     fun crc32(ints: IntArray): Long {
         val crc = CRC32()
         val tmp = ByteArray(4)
@@ -108,7 +106,7 @@ object DataGen {
         return h
     }
 
-    /** Apaga o conteúdo de um diretório (não recursivo em profundidade > 1 é suficiente aqui). */
+    /** Esvazia um diretório (e garante que existe). */
     fun clearDir(dir: File) {
         dir.listFiles()?.forEach { if (it.isDirectory) it.deleteRecursively() else it.delete() }
         dir.mkdirs()

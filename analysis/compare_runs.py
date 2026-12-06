@@ -14,14 +14,9 @@ import os
 import numpy as np
 import pandas as pd
 
+from analyze import load  # mesma leitura e filtragem (só execuções "measure" válidas)
+
 RNG = np.random.default_rng(2026)
-
-
-def load(path):
-    d = pd.read_csv(path)
-    d = d[(d["phase"] == "measure") & (d["valid"].astype(str).str.lower() == "true")].copy()
-    d["elapsed_ms"] = d["elapsed_ns"] / 1e6
-    return d
 
 
 def ratio_ci(a, b, n=5000):
@@ -46,7 +41,7 @@ def main():
     ap.add_argument("--out", default="analysis/out_replica")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    p, r = load(a.principal), load(a.replica)
+    p, r = load([a.principal]), load([a.replica])
     sp_p, sp_r = speedups(p), speedups(r)
     rows = []
     for (wl, apr, n), g in p.groupby(["workload", "approach", "workers"]):

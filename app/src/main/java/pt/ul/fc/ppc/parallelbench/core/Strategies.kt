@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -15,7 +16,6 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-
 
 interface ExecutionStrategy : AutoCloseable {
     val approach: Approach
@@ -99,7 +99,7 @@ class CoroutinePoolStrategy(override val workers: Int) : ExecutionStrategy {
 
     /** Uma corrotina por item (como B tem uma tarefa por item); o I/O continua bloqueante. */
     override fun runBatch(items: Int, pipeline: List<Stage>) = runBlocking {
-        val jobs = ArrayList<kotlinx.coroutines.Job>(items)
+        val jobs = ArrayList<Job>(items)
         for (i in 0 until items) jobs += launch(dispatcher) { runItemInline(i, pipeline) }
         jobs.joinAll()
     }

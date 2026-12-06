@@ -44,7 +44,7 @@ class AndroidImageCodec(
     }
 }
 
-/** Leituras reais do ambiente  */
+/** Leituras reais do ambiente (temperatura da bateria e estado térmico). */
 class AndroidEnvProbe(private val context: Context) : EnvProbe {
     override fun batteryTempC(): Double? {
         val i: Intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
