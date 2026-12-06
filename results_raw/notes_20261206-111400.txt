@@ -1,0 +1,5 @@
+Segunda replica - 2026-12-06 11:14-12:01 UTC (outro dia)
+Valores finais: 32 imagens, 1024x64 KiB, 16x4 MiB, 3 aquecimentos, 10 repeticoes, pausa 2000 ms, release.
+Telemovel em cima da mesa, sem capa, sem carregador. Bateria inicial 72%.
+Temperatura da bateria 16,6 -> 21,7 C; estado termico sempre 0. 832 execucoes validas.
+Self-check: selfcheck_20261206-111343 (tudo OK). Analise em analysis/out_phone_run3/.

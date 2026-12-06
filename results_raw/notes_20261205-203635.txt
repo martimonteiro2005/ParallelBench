@@ -1,0 +1,3 @@
+Corrida exploratoria - 2026-12-05 20:36-21:08 UTC
+Por engano com os valores de PILOTO (16 imagens, 256x64 KiB, 16x1 MiB, 1 aquecimento, pausa 300 ms) e 30 repeticoes.
+Nao comparavel com o protocolo final; nao usada no relatorio. Self-check: selfcheck_20261205-203628 (tudo OK).

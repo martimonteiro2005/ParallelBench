@@ -1,0 +1,6 @@
+Corrida extra (fora do protocolo) - 2026-12-05 21:17-22:04 UTC
+Valores finais, 10 repeticoes, 3 aquecimentos, pausa 2000 ms, release.
+Telemovel no BOLSO (nao em cima da mesa), sem carregador.
+Bateria: 100% no inicio, 79% no fim. Temperatura da bateria 24,2 -> 35,0 C; estado termico sempre 0.
+Excluida da analise: aceleracao com n=8 na CPU desceu para 4,8x; sequencial igual.
+Analise em analysis/out_phone_pocket/.

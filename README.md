@@ -14,7 +14,8 @@ App Android (Kotlin) usada como instrumento experimental do projeto de PPC 2026/
 | `core/SelfCheck.kt` | Verificação de correção de todas as abordagens contra a referência sequencial |
 | `MainActivity.kt`, `AndroidSupport.kt` | Interface, codec JPEG (Bitmap), temperatura/estado térmico, metadados |
 | `app/src/test/.../SelfCheckTest.kt` | O self-check em JUnit, corre na JVM do PC |
-| `analysis/analyze.py` | Medianas, aceleração com IC 95% bootstrap, H1/H2 (Mann-Whitney, Cliff's δ, Holm), gráficos |
+| `analysis/analyze.py` | Medianas, aceleração com IC 95% bootstrap, H1/H2 (Mann-Whitney, Cliff's δ, Holm), gráficos; aceita vários CSV (sessões juntas) |
+| `analysis/make_paper_figures.py` | Figuras do relatório (`docs/paper/fig_*.png`) |
 
 ## Como correr
 
@@ -50,7 +51,7 @@ python analysis/analyze.py results_raw/results_*.csv --out analysis/out
 | `results_raw/results_20261110-174823_debug.csv` | Piloto no emulador, build debug, mesma configuração (debug vs release) |
 | `results_raw/results_20261110-173501_release_partial.csv` | Corrida release interrompida (excluída da análise) |
 | `analysis/out_phone/`, `analysis/out_phone_replica/` | Tabelas e gráficos do `analyze.py` para as duas corridas no telemóvel |
-| `analysis/out_replica/` | Comparação réplica vs. corrida principal (`compare_runs.py`) |
+| `analysis/out_replica/` | Comparação réplica vs. corrida principal (`compare_runs.py`, reutiliza a leitura do `analyze.py`) |
 | `analysis/out_emulator_*`, `analysis/out_pilot_emulator/` | Resultados dos pilotos no emulador |
 | `analysis/debug_vs_release.csv` | Razão debug/release por carga, abordagem e n |
 | `docs/paper/` | Relatório final (LaTeX + PDF) |
@@ -69,7 +70,7 @@ python analysis/analyze.py results_raw/results_20261110-174823_debug.csv --out a
 python analysis/analyze.py results_raw/results_20261206-111400.csv --out analysis/out_phone_run3
 python analysis/analyze.py results_raw/results_20261201-171701.csv results_raw/results_20261201-184326.csv results_raw/results_20261206-111400.csv --out analysis/out_phone_pooled3
 python analysis/analyze.py results_raw/results_20261205-211739.csv --out analysis/out_phone_pocket
-python analysis/make_paper_figures.py      # Fig. 1, Fig. 2 e debug_vs_release.csv
+python analysis/make_paper_figures.py      # Fig. 1–3 do relatório e analysis/debug_vs_release.csv
 ```
 
 Os IC por bootstrap usam seeds fixas; podem variar na última casa decimal entre versões das bibliotecas.

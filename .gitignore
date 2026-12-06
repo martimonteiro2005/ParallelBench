@@ -19,3 +19,6 @@
 *.synctex.gz
 *.fls
 *.fdb_latexmk
+
+# Versão portuguesa antiga do relatório (só para leitura pessoal)
+docs/paper/main_pt.tex

@@ -1,0 +1,106 @@
+manufacturer=samsung
+model=SM-A325F
+device=a32
+hardware=mt6769t
+board=a32
+soc_manufacturer=Mediatek
+soc_model=MT6769V/CT
+supported_abis=arm64-v8a armeabi-v7a armeabi
+android_release=13
+sdk_int=33
+fingerprint=samsung/a32eea/a32:13/TP1A.220624.014/A325FXXSBDXJ1:user/release-keys
+probably_emulator=false
+available_processors=8
+cpu0_max_freq_khz=1800000
+cpu1_max_freq_khz=1800000
+cpu2_max_freq_khz=1800000
+cpu3_max_freq_khz=1800000
+cpu4_max_freq_khz=1800000
+cpu5_max_freq_khz=1800000
+cpu6_max_freq_khz=2000000
+cpu7_max_freq_khz=2000000
+jvm_max_memory_mib=512
+vm_version=2.1.0
+app_version=0.1-checkin
+app_debuggable=false
+debugger_connected=false
+kotlin_version=2.0.21
+coroutines_version=1.9.0
+build_type=release
+selfcheck_id=20261205-203628
+----
+OK    blur: imagem constante mantém-se
+OK    blur: impulso central -> peso 36/256 (valor=36)
+OK    blur: determinístico
+OK    blur = implementação independente (0 px diferentes)
+INFO  CRC32 (java.util.zip) sobre IntArray: estável
+OK    hash de validação (FNV-1a) estável em 400 repetições
+OK    blur estável em 400 repetições na mesma thread
+OK    cpu_blur_48 sequential n=1 (ok)
+OK    cpu_blur_48 executor n=1 (ok)
+OK    cpu_blur_48 executor n=2 (ok)
+OK    cpu_blur_48 executor n=3 (ok)
+OK    cpu_blur_48 executor n=8 (ok)
+OK    cpu_blur_48 executor n=9 (ok)
+OK    cpu_blur_48 coroutines_pool n=1 (ok)
+OK    cpu_blur_48 coroutines_pool n=2 (ok)
+OK    cpu_blur_48 coroutines_pool n=3 (ok)
+OK    cpu_blur_48 coroutines_pool n=8 (ok)
+OK    cpu_blur_48 coroutines_pool n=9 (ok)
+OK    cpu_blur_48 coroutines_dispatchers n=1 (ok)
+OK    cpu_blur_48 coroutines_dispatchers n=2 (ok)
+OK    cpu_blur_48 coroutines_dispatchers n=3 (ok)
+OK    cpu_blur_48 coroutines_dispatchers n=8 (ok)
+OK    cpu_blur_48 coroutines_dispatchers n=9 (ok)
+OK    io_copy_t_small sequential n=1 (ok)
+OK    io_copy_t_small executor n=1 (ok)
+OK    io_copy_t_small executor n=2 (ok)
+OK    io_copy_t_small executor n=3 (ok)
+OK    io_copy_t_small executor n=8 (ok)
+OK    io_copy_t_small executor n=9 (ok)
+OK    io_copy_t_small coroutines_pool n=1 (ok)
+OK    io_copy_t_small coroutines_pool n=2 (ok)
+OK    io_copy_t_small coroutines_pool n=3 (ok)
+OK    io_copy_t_small coroutines_pool n=8 (ok)
+OK    io_copy_t_small coroutines_pool n=9 (ok)
+OK    io_copy_t_small coroutines_dispatchers n=1 (ok)
+OK    io_copy_t_small coroutines_dispatchers n=2 (ok)
+OK    io_copy_t_small coroutines_dispatchers n=3 (ok)
+OK    io_copy_t_small coroutines_dispatchers n=8 (ok)
+OK    io_copy_t_small coroutines_dispatchers n=9 (ok)
+OK    io_copy_t_large sequential n=1 (ok)
+OK    io_copy_t_large executor n=1 (ok)
+OK    io_copy_t_large executor n=2 (ok)
+OK    io_copy_t_large executor n=3 (ok)
+OK    io_copy_t_large executor n=8 (ok)
+OK    io_copy_t_large executor n=9 (ok)
+OK    io_copy_t_large coroutines_pool n=1 (ok)
+OK    io_copy_t_large coroutines_pool n=2 (ok)
+OK    io_copy_t_large coroutines_pool n=3 (ok)
+OK    io_copy_t_large coroutines_pool n=8 (ok)
+OK    io_copy_t_large coroutines_pool n=9 (ok)
+OK    io_copy_t_large coroutines_dispatchers n=1 (ok)
+OK    io_copy_t_large coroutines_dispatchers n=2 (ok)
+OK    io_copy_t_large coroutines_dispatchers n=3 (ok)
+OK    io_copy_t_large coroutines_dispatchers n=8 (ok)
+OK    io_copy_t_large coroutines_dispatchers n=9 (ok)
+OK    mixed_photo_40 sequential n=1 (ok)
+OK    mixed_photo_40 executor n=1 (ok)
+OK    mixed_photo_40 executor n=2 (ok)
+OK    mixed_photo_40 executor n=3 (ok)
+OK    mixed_photo_40 executor n=8 (ok)
+OK    mixed_photo_40 executor n=9 (ok)
+OK    mixed_photo_40 coroutines_pool n=1 (ok)
+OK    mixed_photo_40 coroutines_pool n=2 (ok)
+OK    mixed_photo_40 coroutines_pool n=3 (ok)
+OK    mixed_photo_40 coroutines_pool n=8 (ok)
+OK    mixed_photo_40 coroutines_pool n=9 (ok)
+OK    mixed_photo_40 coroutines_dispatchers n=1 (ok)
+OK    mixed_photo_40 coroutines_dispatchers n=2 (ok)
+OK    mixed_photo_40 coroutines_dispatchers n=3 (ok)
+OK    mixed_photo_40 coroutines_dispatchers n=8 (ok)
+OK    mixed_photo_40 coroutines_dispatchers n=9 (ok)
+OK    concorrência máxima executor n=4 <= 4 (observado=4)
+OK    concorrência máxima coroutines_pool n=4 <= 4 (observado=4)
+OK    concorrência máxima coroutines_dispatchers n=4 <= 4 (observado=4)
+SELF-CHECK: TUDO OK
